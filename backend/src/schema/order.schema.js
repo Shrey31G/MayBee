@@ -8,6 +8,10 @@ export const orderSchema = z.object({
     price: z.number().min(1).max(99).int()
 })
 
+export const orderIdParamsSchema = z.object({
+    id: z.coerce.number().int().positive()
+})
+
 const ORDER_STATUSES = ['open', 'partially_filled', 'filled', 'cancelled'];
 
 // Query strings arrive as text, so numbers are coerced. status takes one

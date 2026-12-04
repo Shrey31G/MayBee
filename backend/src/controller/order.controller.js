@@ -1,20 +1,15 @@
 import pool from "../db/pool.js";
-import { listOrdersSchema, orderSchema } from "../schema/order.schema.js";
+import { listOrdersSchema, orderIdParamsSchema, orderSchema } from "../schema/order.schema.js";
+import { lockMarket } from "../services/market.service.js";
+import { cancelOpenOrders } from "../services/order.service.js";
 import { HttpError } from "../utils/httpError.js";
+import { validationFailed } from "../utils/validation.js";
 
 // GET /api/v1/orders: the signed-in user's orders, newest first.
 // Optional filters: ?market_id=1&status=open,partially_filled&limit=50
 export const getMyOrders = async (req, res) => {
     const result = listOrdersSchema.safeParse(req.query);
-    if (!result.success) {
-        return res.status(400).json({
-            error: "Validation failed",
-            details: result.error.issues.map((issue) => ({
-                field: issue.path.join(', '),
-                error: issue.message
-            }))
-        })
-    }
+    if (!result.success) return validationFailed(res, result.error);
     const { market_id, status, limit } = result.data;
     const user = req.user;
 
@@ -171,10 +166,10 @@ export const createOrder = async (req, res) => {
                 // fill order
                 const fillResult = await client.query(
                     `
-                        INSERT INTO fills (maker_order_id, taker_order_id, quantity, maker_price, taker_price)
-                        VALUES ($1,$2,$3,$4,$5)
-                        RETURNING id;                    
-                    `, [candidate.id, order.id, fillQty, candidate.price, candidate.cost]
+                        INSERT INTO fills (maker_order_id, taker_order_id, quantity, maker_price, taker_price, market_id)
+                        VALUES ($1,$2,$3,$4,$5,$6)
+                        RETURNING id;
+                    `, [candidate.id, order.id, fillQty, candidate.price, candidate.cost, market.id]
                 )
 
                 fills.push(fillResult.rows[0]);
@@ -333,10 +328,10 @@ export const createOrder = async (req, res) => {
 
                 const fillResult = await client.query(
                     `
-                        INSERT INTO fills(maker_order_id, taker_order_id, quantity, maker_price, taker_price)
-                    VALUES($1, $2, $3, $4, $5)
+                        INSERT INTO fills(maker_order_id, taker_order_id, quantity, maker_price, taker_price, market_id)
+                    VALUES($1, $2, $3, $4, $5, $6)
                         RETURNING id;
-                    `, [buyOrder.id, order.id, fillQty, buyOrder.price, buyOrder.price]
+                    `, [buyOrder.id, order.id, fillQty, buyOrder.price, buyOrder.price, market.id]
                 )
                 const fillId = fillResult.rows[0].id;
                 fills.push(fillResult.rows[0]);
@@ -444,3 +439,67 @@ export const createOrder = async (req, res) => {
     }
 }
 
+// POST /api/v1/orders/:id/cancel: cancel one of my open orders and get back
+// what it locked. Allowed after expiry, as long as the market isn't resolved.
+export const cancelOrder = async (req, res) => {
+    const params = orderIdParamsSchema.safeParse(req.params);
+    if (!params.success) return validationFailed(res, params.error);
+
+    const orderId = params.data.id;
+    const user = req.user;
+
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // Look only among my orders. Someone else's order gets the same 404 as
+        // a missing one, so order ids can't be probed.
+        const owned = await client.query(
+            `
+                SELECT market_id
+                FROM orders
+                WHERE id = $1 AND user_id = $2;
+            `, [orderId, user.id]
+        )
+        if (owned.rowCount === 0) {
+            throw new HttpError(404, 'Order not found');
+        }
+
+        // lock the market first, like every other write to its orders
+        const market = await lockMarket(client, owned.rows[0].market_id);
+        if (market.resolution !== null) {
+            throw new HttpError(400, 'Market has resolved');
+        }
+
+        // read the status only now: a fill could have happened before we had the lock
+        const current = await client.query(
+            `
+                SELECT order_status
+                FROM orders
+                WHERE id = $1;
+            `, [orderId]
+        )
+        const status = current.rows[0].order_status;
+        if (status !== 'open' && status !== 'partially_filled') {
+            throw new HttpError(400, `Only open orders can be cancelled (this one is ${status})`);
+        }
+
+        const [cancelled] = await cancelOpenOrders(client, { marketId: market.id, orderIds: [orderId] });
+
+        await client.query('COMMIT');
+
+        return res.status(200).json({
+            message: "Order cancelled",
+            order: cancelled
+        })
+    } catch (err) {
+        await client.query('ROLLBACK');
+        if (err instanceof HttpError) {
+            return res.status(err.status).json({ error: err.message });
+        }
+        console.error(err);
+        return res.status(500).json({ error: "Internal server error" });
+    } finally {
+        client.release();
+    }
+}

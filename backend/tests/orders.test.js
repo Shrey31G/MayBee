@@ -13,7 +13,7 @@ import {
     ledger,
     placeOrder,
     pool,
-    resolveEmptyMarket,
+    resolveMarket,
     useTestApp,
 } from "./helpers.js";
 
@@ -305,7 +305,7 @@ describe("order errors", () => {
     test("resolved market → 400", async () => {
         const market = await createMarket();
         const user = await createUser({ funds: 1000 });
-        await resolveEmptyMarket(market.id, "yes");
+        expect((await resolveMarket(market.id, "yes")).status).toBe(200);
 
         const res = await placeOrder(user, buy("yes", 50, 1, market.id));
         expect(res.status).toBe(400);

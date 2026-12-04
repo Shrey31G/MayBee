@@ -1,6 +1,8 @@
 import pool from "../db/pool.js";
-import { onrampSchema } from "../schema/user.schema.js";
+import { listFillsSchema, onrampSchema } from "../schema/user.schema.js";
+import { lastYesPriceSql, marketStatusSql } from "../services/market.service.js";
 import { HttpError } from "../utils/httpError.js";
+import { validationFailed } from "../utils/validation.js";
 
 export const onrampMoney = async (req, res) => {
     const result = onrampSchema.safeParse(req.body);
@@ -83,5 +85,82 @@ export const userTransactions = async (req, res) => {
         return res.status(500).json({
             error: "Internal server error"
         })
+    }
+}
+
+// GET /api/v1/user/fills?market_id=1&limit=100: my fills, newest first.
+// price is what I traded at: the maker's price if I was the maker, the
+// taker's price if I was the taker (a user is never both, self-trades are skipped).
+export const userFills = async (req, res) => {
+    const query = listFillsSchema.safeParse(req.query);
+    if (!query.success) return validationFailed(res, query.error);
+    const { market_id, limit } = query.data;
+    const user = req.user;
+
+    try {
+        const fillsResult = await pool.query(
+            `
+                SELECT f.id AS fill_id, f.market_id, m.title AS market_title, o.id AS order_id,
+                       CASE WHEN o.id = f.maker_order_id THEN 'maker' ELSE 'taker' END AS role,
+                       o.side, o.order_type,
+                       CASE WHEN o.id = f.maker_order_id THEN f.maker_price ELSE f.taker_price END AS price,
+                       f.quantity, f.created_at
+                FROM orders o
+                JOIN fills f ON f.maker_order_id = o.id OR f.taker_order_id = o.id
+                JOIN markets m ON m.id = f.market_id
+                WHERE o.user_id = $1
+                    AND ($2::int IS NULL OR f.market_id = $2)
+                ORDER BY f.created_at DESC, f.id DESC
+                LIMIT $3;
+            `, [user.id, market_id ?? null, limit]
+        )
+        return res.status(200).json({
+            fills: fillsResult.rows
+        })
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Internal server error" });
+    }
+}
+
+// GET /api/v1/user/portfolio: my balances and every position I hold.
+// payout is null while the market is unresolved, then what I was paid for
+// that side (0 for the losing side).
+export const userPortfolio = async (req, res) => {
+    const user = req.user;
+
+    try {
+        const positionsResult = await pool.query(
+            `
+                SELECT s.market_id, m.title AS market_title, s.side,
+                       s.available_qty, s.locked_qty, s.available_qty + s.locked_qty AS quantity,
+                       ${marketStatusSql("m")} AS market_status,
+                       m.resolution, m.expiry,
+                       CASE WHEN m.resolution IS NULL THEN NULL
+                            WHEN m.resolution = s.side THEN COALESCE(p.amount, 0)
+                            ELSE 0 END AS payout,
+                       ${lastYesPriceSql("m")} AS last_yes_price
+                FROM stock_balance s
+                JOIN markets m ON m.id = s.market_id
+                LEFT JOIN LATERAL (
+                    SELECT SUM(w.amount)::int AS amount
+                    FROM wallet_events w
+                    WHERE w.user_id = s.user_id AND w.market_id = s.market_id AND w.trxn_type = 'payout'
+                ) p ON TRUE
+                WHERE s.user_id = $1 AND s.available_qty + s.locked_qty > 0
+                ORDER BY (m.resolution IS NOT NULL), m.expiry, s.market_id, s.side;
+            `, [user.id]
+        )
+        return res.status(200).json({
+            balances: {
+                available: user.available_balance,
+                locked: user.locked_balance,
+                total: user.available_balance + user.locked_balance
+            },
+            positions: positionsResult.rows
+        })
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Internal server error" });
     }
 }

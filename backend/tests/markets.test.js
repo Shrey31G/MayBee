@@ -8,7 +8,7 @@ import {
     getMarketRow,
     holdings,
     ledger,
-    resolveEmptyMarket,
+    resolveMarket,
     split,
     useTestApp,
 } from "./helpers.js";
@@ -134,25 +134,30 @@ describe("split", () => {
     test("resolved market → 400", async () => {
         const market = await createMarket();
         const user = await createUser({ funds: 1000 });
-        await resolveEmptyMarket(market.id, "no");
+        expect((await resolveMarket(market.id, "no")).status).toBe(200);
 
         const res = await split(user, market.id, 1);
         expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: "Market already resolved" });
     });
 
     test.each([0, -1, 1.5, "2"])("rejects quantity %p with 400", async (quantity) => {
         const market = await createMarket();
         const user = await createUser({ funds: 1000 });
-        const res = await api("POST", "/api/v1/markets/split", {
-            token: user.token,
-            body: { market_id: market.id, quantity },
-        });
+        const res = await split(user, market.id, quantity);
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("Validation failed");
     });
 
+    test.each(["abc", "0", "1.5"])("rejects market id %p in the URL with 400", async (id) => {
+        const user = await createUser({ funds: 1000 });
+        const res = await split(user, id, 1);
+        expect(res.status).toBe(400);
+        expect(res.body.details[0].field).toBe("id");
+    });
+
     test("requires auth", async () => {
-        const res = await api("POST", "/api/v1/markets/split", { body: { market_id: 1, quantity: 1 } });
+        const res = await api("POST", "/api/v1/markets/1/split", { body: { quantity: 1 } });
         expect(res.status).toBe(401);
     });
 });

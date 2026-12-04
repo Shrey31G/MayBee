@@ -3,6 +3,7 @@ import { authRouter } from './routes/auth.route.js';
 import { userRouter } from './routes/user.route.js';
 import { marketRouter } from './routes/market.route.js';
 import { orderRouter } from './routes/order.route.js';
+import { adminRouter } from './routes/admin.route.js';
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/user', userRouter);
 app.use('/api/v1/markets', marketRouter);
 app.use('/api/v1/orders', orderRouter);
+app.use('/api/v1/admin', adminRouter);
 
 app.use((req, res) => {
     return res.status(404).json({

@@ -70,8 +70,20 @@ export async function api(method, path, { token, body } = {}) {
 export const placeOrder = (user, order) =>
     api("POST", "/api/v1/orders", { token: user.token, body: order });
 
-export const split = (user, market_id, quantity) =>
-    api("POST", "/api/v1/markets/split", { token: user.token, body: { market_id, quantity } });
+export const cancelOrder = (user, orderId) =>
+    api("POST", `/api/v1/orders/${orderId}/cancel`, { token: user.token });
+
+export const split = (user, marketId, quantity) =>
+    api("POST", `/api/v1/markets/${marketId}/split`, { token: user.token, body: { quantity } });
+
+export const merge = (user, marketId, quantity) =>
+    api("POST", `/api/v1/markets/${marketId}/merge`, { token: user.token, body: { quantity } });
+
+// resolves through the real endpoint, as a fresh admin
+export async function resolveMarket(marketId, outcome) {
+    const admin = await createUser({ name: "admin", role: "admin" });
+    return api("POST", `/api/v1/markets/${marketId}/resolve`, { token: admin.token, body: { outcome } });
+}
 
 // Fixtures
 
@@ -79,27 +91,29 @@ export const TEST_PASSWORD = "password123";
 let passwordHash; // argon2 is slow on purpose, so hash once per run
 let userCounter = 0;
 
-// Creates a user straight in the database (signup and signin have their own
-// tests) and signs a token the way signin does. funds go through the real
-// onramp endpoint so the ledger is right.
+// Creates a user straight in the database (signup, signin and onramp have
+// their own tests) and signs a token the way signin does. funds are written
+// exactly as onramp writes them: the balance plus one 'onramp' ledger row,
+// all in one statement, so a test pays one network round trip per user.
 export async function createUser({ name = "user", role = "user", funds = 0 } = {}) {
     passwordHash ??= await Bun.password.hash(TEST_PASSWORD);
     userCounter += 1;
     const { rows } = await pool.query(
         `
-            INSERT INTO users (name, email, hash_password, role)
-            VALUES ($1, $2, $3, $4)
-            RETURNING id, name, email, role;
+            WITH new_user AS (
+                INSERT INTO users (name, email, hash_password, role, available_balance)
+                VALUES ($1, $2, $3, $4, $5)
+                RETURNING id, name, email, role
+            ), funding AS (
+                INSERT INTO wallet_events (user_id, amount, account, trxn_type)
+                SELECT id, $5, 'available', 'onramp' FROM new_user WHERE $5 > 0
+            )
+            SELECT * FROM new_user;
         `,
-        [`${name} ${userCounter}`, `${name}${userCounter}@example.com`, passwordHash, role]
+        [`${name} ${userCounter}`, `${name}${userCounter}@example.com`, passwordHash, role, funds]
     );
     const user = rows[0];
     user.token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { algorithm: "HS256", expiresIn: "1h" });
-
-    if (funds > 0) {
-        const res = await api("POST", "/api/v1/user/onramp", { token: user.token, body: { amount: funds } });
-        expect(res.status).toBe(200);
-    }
     return user;
 }
 
@@ -122,18 +136,9 @@ export async function createHolder(marketId, quantity, { name = "holder", extraF
     return user;
 }
 
+// The API refuses an expiry in the past, so tests move it there in SQL.
 export async function expireMarket(marketId) {
     await pool.query("UPDATE markets SET expiry = NOW() - INTERVAL '1 minute' WHERE id = $1", [marketId]);
-}
-
-// Marks a market resolved directly in SQL. Only valid while nothing has been
-// issued, because it skips payouts (the real resolve endpoint comes later).
-export async function resolveEmptyMarket(marketId, outcome = "yes") {
-    const { rows } = await pool.query(
-        "UPDATE markets SET resolution = $2 WHERE id = $1 RETURNING total_issued",
-        [marketId, outcome]
-    );
-    expect(rows[0].total_issued).toBe(0);
 }
 
 // Reading state
