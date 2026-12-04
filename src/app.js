@@ -1,0 +1,48 @@
+import express from 'express';
+import { authRouter } from './routes/auth.route';
+import { userRouter } from './routes/user.route';
+import { marketRouter } from './routes/market.route';
+import { orderRouter } from './routes/order.route';
+
+const app = express();
+
+app.use(express.json());
+
+app.use('/', (req, res, next) => {
+    console.log(`METHOD: ${req.method}  REQUESTED: ${req.originalUrl} `)
+    next();
+})
+
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        message: 'OK'
+    })
+})
+
+// routes
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/user', userRouter);
+app.use('/api/v1/markets', marketRouter);
+app.use('/api/v1/orders', orderRouter);
+
+app.use((req, res) => {
+    return res.status(404).json({
+        error: "Route not found"
+    })
+})
+
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.type === 'entity.parse.failed') {
+        return res.status(400).json({
+            error: "Invalid input"
+        })
+    }
+    console.error(err);
+
+    return res.status(500).json({
+        error: "Internal server error"
+    })
+})
+
+export { app };
