@@ -1,11 +1,14 @@
 import { Pool } from "pg";
 
-const pool = new Pool({
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME
-})
+// One connection string for every environment: local Postgres or Neon.
+// SSL comes from the URL itself (Neon's URL ends in ?sslmode=require), so
+// switching databases means changing DATABASE_URL only, never this code.
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+// An idle client can be dropped by the server (Neon does this when it scales
+// to zero). Without this listener that error would crash the process.
+pool.on("error", (err) => {
+    console.error("Idle database client error", err);
+});
 
 export default pool;

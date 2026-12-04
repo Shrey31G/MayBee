@@ -1,11 +1,13 @@
 {
-  "name": "kalshi",
+  "name": "maybee-backend",
   "module": "src/index.js",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "bun --watch src/index.js",
-    "start": "bun src/index.js"
+    "start": "bun src/index.js",
+    "db:migrate": "bun scripts/migrate.js",
+    "db:migrate:test": "bun scripts/migrate.js --test"
   },
   "devDependencies": {
     "@types/bun": "latest",

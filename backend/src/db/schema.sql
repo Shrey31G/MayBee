@@ -68,15 +68,15 @@ CREATE TABLE IF NOT EXISTS wallet_events (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_orders_matching
+CREATE INDEX IF NOT EXISTS idx_orders_matching
 ON orders (market_id, side, order_type, price, created_at)
 WHERE order_status IN ('open', 'partially_filled');
 
-CREATE INDEX idx_orders_user_created ON orders(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at DESC);
 
-CREATE INDEX idx_wallet_events_user_created ON wallet_events (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_wallet_events_user_created ON wallet_events (user_id, created_at DESC);
 
-CREATE INDEX idx_stock_balance_market_side on stock_balance (market_id, side);
+CREATE INDEX IF NOT EXISTS idx_stock_balance_market_side on stock_balance (market_id, side);
 
-CREATE INDEX idx_fills_maker_order ON fills (maker_order_id);
-CREATE INDEX idx_fills_taker_order ON fills (taker_order_id);
+CREATE INDEX IF NOT EXISTS idx_fills_maker_order ON fills (maker_order_id);
+CREATE INDEX IF NOT EXISTS idx_fills_taker_order ON fills (taker_order_id);
