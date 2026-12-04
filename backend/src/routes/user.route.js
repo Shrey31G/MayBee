@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth";
-import { onrampMoney, userProfile, userTransactions } from "../controller/user.controller";
+import { requireAuth } from "../middleware/auth.js";
+import { onrampMoney, userProfile, userTransactions } from "../controller/user.controller.js";
 
 export const userRouter = Router();
 

@@ -1,9 +1,44 @@
-import pool from "../db/pool";
-import { orderSchema } from "../schema/order.schema"
-import { HttpError } from "../utils/httpError";
+import pool from "../db/pool.js";
+import { listOrdersSchema, orderSchema } from "../schema/order.schema.js";
+import { HttpError } from "../utils/httpError.js";
 
-export const getOrder = async (req, res) => {
+// GET /api/v1/orders: the signed-in user's orders, newest first.
+// Optional filters: ?market_id=1&status=open,partially_filled&limit=50
+export const getMyOrders = async (req, res) => {
+    const result = listOrdersSchema.safeParse(req.query);
+    if (!result.success) {
+        return res.status(400).json({
+            error: "Validation failed",
+            details: result.error.issues.map((issue) => ({
+                field: issue.path.join(', '),
+                error: issue.message
+            }))
+        })
+    }
+    const { market_id, status, limit } = result.data;
+    const user = req.user;
 
+    try {
+        const ordersResult = await pool.query(
+            `
+                SELECT o.id, o.market_id, m.title AS market_title, o.side, o.order_type, o.price,
+                       o.quantity, o.remaining_quantity, o.order_status, o.created_at, o.updated_at
+                FROM orders o
+                JOIN markets m ON m.id = o.market_id
+                WHERE o.user_id = $1
+                    AND ($2::int IS NULL OR o.market_id = $2)
+                    AND ($3::text[] IS NULL OR o.order_status = ANY($3))
+                ORDER BY o.created_at DESC, o.id DESC
+                LIMIT $4;
+            `, [user.id, market_id ?? null, status ?? null, limit]
+        )
+        return res.status(200).json({
+            orders: ordersResult.rows
+        })
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Internal server error" });
+    }
 }
 
 export const createOrder = async (req, res) => {
@@ -83,7 +118,7 @@ export const createOrder = async (req, res) => {
 
         const order = orderResult.rows[0];
 
-        // so if order type is buy we add 2 rows in ledger one for avilable and lock
+        // a buy moves money from available to locked: two ledger rows that sum to 0
         if (order_type === 'buy') {
             await client.query(
                 `
@@ -92,7 +127,6 @@ export const createOrder = async (req, res) => {
             `, [user.id, -order_amount, 'available', 'lock', market_id, order.id]
             )
 
-            // here im confused about where do we even use where with insert
             await client.query(
                 `
                 INSERT INTO wallet_events (user_id,amount, account, trxn_type, market_id, order_id)
@@ -105,7 +139,7 @@ export const createOrder = async (req, res) => {
         let fills = [];
         let finalOrder = order;
 
-        // order inserted and everything now we look for users to match order for buy to sell same type
+        // a buy matches resting sells on its side (transfer) and resting buys on the other side (mint)
         if (order_type === 'buy') {
             const candidateResult = await client.query(
                 `
@@ -143,7 +177,7 @@ export const createOrder = async (req, res) => {
                     `, [candidate.id, order.id, fillQty, candidate.price, candidate.cost]
                 )
 
-                fills.push(fillResult.rows[0]); // but it trxn fails does the array still has it ? 
+                fills.push(fillResult.rows[0]);
 
                 const sellerStatus = candidate.remaining_quantity - fillQty;
                 const status = sellerStatus === 0 ? 'filled' : 'partially_filled';
@@ -208,7 +242,7 @@ export const createOrder = async (req, res) => {
                         `
                             INSERT INTO wallet_events (user_id, amount, account, trxn_type, market_id, fills_id, order_id)
                             VALUES ($1, $2, $3, $4, $5, $6, $7);
-                        `, [candidate.user_id, -fillQty * candidate.cost, 'locked', 'trade', market.id, fillResult.rows[0].id, candidate.id]
+                        `, [candidate.user_id, -fillQty * candidate.price, 'locked', 'trade', market.id, fillResult.rows[0].id, candidate.id]
                     )
 
                     // market ticket issue
@@ -400,11 +434,10 @@ export const createOrder = async (req, res) => {
         });
     } catch (err) {
         await client.query('ROLLBACK');
-        console.error(err);
         if (err instanceof HttpError) {
             return res.status(err.status).json({ error: err.message });
         }
-
+        console.error(err);
         return res.status(500).json({ error: "Internal server error" });
     } finally {
         client.release();

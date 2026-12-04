@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth";
-import { createOrder, getOrder } from "../controller/order.controller";
+import { requireAuth } from "../middleware/auth.js";
+import { createOrder, getMyOrders } from "../controller/order.controller.js";
 
 export const orderRouter = Router();
 
-orderRouter.get('/', getOrder);
+orderRouter.get('/', requireAuth, getMyOrders);
 orderRouter.post('/', requireAuth, createOrder);

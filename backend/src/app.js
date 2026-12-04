@@ -1,17 +1,20 @@
 import express from 'express';
-import { authRouter } from './routes/auth.route';
-import { userRouter } from './routes/user.route';
-import { marketRouter } from './routes/market.route';
-import { orderRouter } from './routes/order.route';
+import { authRouter } from './routes/auth.route.js';
+import { userRouter } from './routes/user.route.js';
+import { marketRouter } from './routes/market.route.js';
+import { orderRouter } from './routes/order.route.js';
 
 const app = express();
 
 app.use(express.json());
 
-app.use('/', (req, res, next) => {
-    console.log(`METHOD: ${req.method}  REQUESTED: ${req.originalUrl} `)
-    next();
-})
+// request log (off in tests, where it would print hundreds of lines)
+if (process.env.NODE_ENV !== 'test') {
+    app.use('/', (req, res, next) => {
+        console.log(`METHOD: ${req.method}  REQUESTED: ${req.originalUrl} `)
+        next();
+    })
+}
 
 app.get('/health', (req, res) => {
     res.status(200).json({

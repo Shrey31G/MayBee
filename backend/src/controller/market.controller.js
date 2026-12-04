@@ -1,6 +1,6 @@
-import pool from "../db/pool";
-import { createMarketSchema, splitSchema } from "../schema/market.schema"
-import { HttpError } from "../utils/httpError";
+import pool from "../db/pool.js";
+import { createMarketSchema, splitSchema } from "../schema/market.schema.js";
+import { HttpError } from "../utils/httpError.js";
 
 export const getMarkets = async (req, res) => {
     try {
@@ -77,9 +77,9 @@ export const splitContracts = async (req, res) => {
             `
                 SELECT id, title, creator_id, resolution, total_issued, expiry, created_at
                 FROM markets
-                WHERE id = $1 AND expiry >= $2
+                WHERE id = $1
                 FOR UPDATE;
-            `, [market_id, new Date()]
+            `, [market_id]
         )
 
         if (marketResult.rowCount === 0) {
@@ -87,6 +87,9 @@ export const splitContracts = async (req, res) => {
         }
 
         const market = marketResult.rows[0];
+        if (market.expiry <= new Date()) {
+            throw new HttpError(400, 'Market has expired');
+        }
         if (market.resolution !== null) {
             throw new HttpError(400, 'Market already resolved');
         }
@@ -102,7 +105,7 @@ export const splitContracts = async (req, res) => {
             throw new HttpError(400, 'Insufficient balance');
         }
 
-        // do we run this query twice once for yes and once for no
+        // one upsert for YES and one for NO
         const stockYesResult = await client.query(
             `
                 INSERT INTO stock_balance (user_id, market_id, side, available_qty)
@@ -125,8 +128,7 @@ export const splitContracts = async (req, res) => {
             `, [user.id, market.id, 'no', quantity]
         )
 
-        //split doesn't create any order 
-
+        // a split creates no order; it issues new pairs in the market
         // updating market
         await client.query(
             `
@@ -136,8 +138,7 @@ export const splitContracts = async (req, res) => {
             `, [market.id, quantity]
         )
 
-        // here im confused about where do we even use where with insert
-        // this row shows we did split and -amount from user ledger from available 
+        // money leaves the user's available balance: one ledger row
         const ledgerResult = await client.query(
             `
                 INSERT INTO wallet_events (user_id, amount, account, trxn_type, market_id)

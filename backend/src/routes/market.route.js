@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { adminCheck, requireAuth } from "../middleware/auth";
-import { createMarket, getMarkets, splitContracts } from "../controller/market.controller";
+import { adminCheck, requireAuth } from "../middleware/auth.js";
+import { createMarket, getMarkets, splitContracts } from "../controller/market.controller.js";
 
 export const marketRouter = Router();
 

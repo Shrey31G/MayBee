@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import pool from "../db/pool";
+import pool from "../db/pool.js";
 
 export const requireAuth = async (req, res, next) => {
     const header = req.headers.authorization;
@@ -12,8 +12,8 @@ export const requireAuth = async (req, res, next) => {
     let payload;
     try {
         payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    } catch (error) {
-        console.error(error);
+    } catch {
+        // a bad or expired token is an expected 401, not a server error
         return res.status(401).json({ error: "Invalid or expired token" })
     }
     try {

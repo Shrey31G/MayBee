@@ -1,6 +1,6 @@
-import pool from "../db/pool";
-import { onrampSchema } from "../schema/user.schema"
-import { HttpError } from "../utils/httpError";
+import pool from "../db/pool.js";
+import { onrampSchema } from "../schema/user.schema.js";
+import { HttpError } from "../utils/httpError.js";
 
 export const onrampMoney = async (req, res) => {
     const result = onrampSchema.safeParse(req.body);
