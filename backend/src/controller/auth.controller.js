@@ -1,18 +1,18 @@
+import { randomBytes } from "node:crypto";
 import pool from "../db/pool.js";
 import { signinSchema, signupSchema } from "../schema/auth.schema.js";
+import { validationFailed } from "../utils/validation.js";
 import jwt from "jsonwebtoken";
+
+// A real argon2 hash of a random password nobody knows, made once at startup
+// with the same settings as real hashes. Sign-in for an email that doesn't
+// exist still runs one password check against it, so both answers take the
+// same time and response time can't reveal which emails have accounts.
+const dummyHash = Bun.password.hash(randomBytes(32).toString("hex"));
 
 export const signUp = async (req, res) => {
     const result = signupSchema.safeParse(req.body);
-    if (!result.success) {
-        return res.status(400).json({
-            error: "Validation failed",
-            details: result.error.issues.map((issue) => ({
-                field: issue.path.join(', '),
-                error: issue.message
-            }))
-        })
-    }
+    if (!result.success) return validationFailed(res, result.error);
     const { name, email, password } = result.data;
 
     try {
@@ -21,7 +21,7 @@ export const signUp = async (req, res) => {
             `
                 INSERT INTO users (name, email, hash_password)
                 VALUES ($1, $2, $3)
-                RETURNING id,name, email, created_at            
+                RETURNING id,name, email, created_at
             `, [name, email, hash_password]
         );
         return res.status(201).json({
@@ -42,15 +42,7 @@ export const signUp = async (req, res) => {
 }
 export const signIn = async (req, res) => {
     const result = signinSchema.safeParse(req.body);
-    if (!result.success) {
-        return res.status(400).json({
-            error: "Validation failed",
-            details: result.error.issues.map((issue) => ({
-                field: issue.path.join(', '),
-                error: issue.message
-            }))
-        })
-    }
+    if (!result.success) return validationFailed(res, result.error);
 
     const { email, password } = result.data;
     try {
@@ -58,18 +50,14 @@ export const signIn = async (req, res) => {
             `
                 SELECT id, hash_password
                 FROM users
-                WHERE email = $1;            
+                WHERE email = $1;
             `, [email]
         )
-        if (checkUser.rowCount === 0) {
-            return res.status(401).json({
-                error: "Invalid email or password"
-            })
-        }
 
+        // always verify exactly once: against the user's hash, or the dummy one
         const user = checkUser.rows[0];
-        const verifyPassword = await Bun.password.verify(password, user.hash_password);
-        if (!verifyPassword) {
+        const verifyPassword = await Bun.password.verify(password, user?.hash_password ?? await dummyHash);
+        if (!user || !verifyPassword) {
             return res.status(401).json({
                 error: "Invalid email or password"
             })

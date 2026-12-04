@@ -10,6 +10,7 @@ import {
     resolveMarket,
     splitContracts
 } from "../controller/market.controller.js";
+import { retryOnConflict } from "../utils/retry.js";
 
 export const marketRouter = Router();
 
@@ -19,10 +20,10 @@ marketRouter.get('/:id', getMarket);
 marketRouter.get('/:id/orderbook', getOrderBook);
 marketRouter.get('/:id/trades', getTrades);
 
-// signed-in users
-marketRouter.post('/:id/split', requireAuth, splitContracts);
-marketRouter.post('/:id/merge', requireAuth, mergeContracts);
+// signed-in users (writes that lock a market are retried on deadlock)
+marketRouter.post('/:id/split', requireAuth, retryOnConflict(splitContracts));
+marketRouter.post('/:id/merge', requireAuth, retryOnConflict(mergeContracts));
 
 // admin
 marketRouter.post('/', requireAuth, adminCheck, createMarket);
-marketRouter.post('/:id/resolve', requireAuth, adminCheck, resolveMarket);
+marketRouter.post('/:id/resolve', requireAuth, adminCheck, retryOnConflict(resolveMarket));

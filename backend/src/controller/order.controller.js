@@ -1,8 +1,16 @@
 import pool from "../db/pool.js";
-import { listOrdersSchema, orderIdParamsSchema, orderSchema } from "../schema/order.schema.js";
+import { idempotencyHeaderSchema, listOrdersSchema, orderIdParamsSchema, orderSchema } from "../schema/order.schema.js";
+import {
+    findStoredResponse,
+    hashRequest,
+    isIdempotencyConflict,
+    sendStoredResponse,
+    storeResponse
+} from "../services/idempotency.service.js";
 import { lockMarket } from "../services/market.service.js";
 import { cancelOpenOrders } from "../services/order.service.js";
 import { HttpError } from "../utils/httpError.js";
+import { isTransient } from "../utils/retry.js";
 import { validationFailed } from "../utils/validation.js";
 
 // GET /api/v1/orders: the signed-in user's orders, newest first.
@@ -39,36 +47,29 @@ export const getMyOrders = async (req, res) => {
 export const createOrder = async (req, res) => {
     const result = orderSchema.safeParse(req.body);
     const user = req.user;
-    if (!result.success) {
-        return res.status(400).json({
-            error: "Validation failed",
-            details: result.error.issues.map((issue) => ({
-                field: issue.path.join(', '),
-                error: issue.message
-            }))
-        })
-    }
+    if (!result.success) return validationFailed(res, result.error);
+    const headers = idempotencyHeaderSchema.safeParse({ 'idempotency-key': req.get('Idempotency-Key') });
+    if (!headers.success) return validationFailed(res, headers.error);
+
+    const idempotencyKey = headers.data['idempotency-key'];
+    const requestHash = idempotencyKey ? hashRequest(result.data) : null;
     const { market_id, side, order_type, quantity, price } = result.data;
     const client = await pool.connect();
     const order_amount = price * quantity;
     try {
         await client.query('BEGIN');
 
-        // locking market
-        const marketResult = await client.query(
-            `
-                SELECT id, title, creator_id, resolution, total_issued, expiry, created_at
-                FROM markets
-                WHERE id = $1
-                FOR UPDATE;
-            `, [market_id]
-        )
-
-        if (marketResult.rowCount === 0) {
-            throw new HttpError(404, 'Market not found');
+        // same key as an order that already went through: answer with its result
+        if (idempotencyKey) {
+            const stored = await findStoredResponse(client, user.id, idempotencyKey, requestHash);
+            if (stored) {
+                await client.query('ROLLBACK');
+                return sendStoredResponse(res, stored);
+            }
         }
 
-        const market = marketResult.rows[0];
+        // locking market
+        const market = await lockMarket(client, market_id);
         if (market.expiry <= new Date()) {
             throw new HttpError(400, 'Market has expired');
         }
@@ -420,18 +421,36 @@ export const createOrder = async (req, res) => {
             }
         }
 
-        await client.query('COMMIT');
-
-        return res.status(201).json({
+        const responseBody = {
             message: "Order created successfully",
             order: finalOrder,
             fills
-        });
+        };
+        if (idempotencyKey) {
+            await storeResponse(client, user.id, idempotencyKey, requestHash, 201, responseBody);
+        }
+
+        await client.query('COMMIT');
+
+        return res.status(201).json(responseBody);
     } catch (err) {
         await client.query('ROLLBACK');
         if (err instanceof HttpError) {
             return res.status(err.status).json({ error: err.message });
         }
+        if (isIdempotencyConflict(err)) {
+            // a parallel request with the same key committed first: answer with its result
+            try {
+                const stored = await findStoredResponse(pool, user.id, idempotencyKey, requestHash);
+                if (stored) return sendStoredResponse(res, stored);
+            } catch (lookupErr) {
+                if (lookupErr instanceof HttpError) {
+                    return res.status(lookupErr.status).json({ error: lookupErr.message });
+                }
+                throw lookupErr;
+            }
+        }
+        if (isTransient(err)) throw err; // retryOnConflict retries it or answers 503
         console.error(err);
         return res.status(500).json({ error: "Internal server error" });
     } finally {
@@ -497,6 +516,7 @@ export const cancelOrder = async (req, res) => {
         if (err instanceof HttpError) {
             return res.status(err.status).json({ error: err.message });
         }
+        if (isTransient(err)) throw err; // retryOnConflict retries it or answers 503
         console.error(err);
         return res.status(500).json({ error: "Internal server error" });
     } finally {

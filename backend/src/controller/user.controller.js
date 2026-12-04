@@ -7,15 +7,7 @@ import { validationFailed } from "../utils/validation.js";
 export const onrampMoney = async (req, res) => {
     const result = onrampSchema.safeParse(req.body);
     const user = req.user;
-    if (!result.success) {
-        return res.status(400).json({
-            error: "Validation failed",
-            details: result.error.issues.map((issue) => ({
-                field: issue.path.join(', '),
-                error: issue.message
-            }))
-        })
-    }
+    if (!result.success) return validationFailed(res, result.error);
     const { amount } = result.data;
 
     const client = await pool.connect();

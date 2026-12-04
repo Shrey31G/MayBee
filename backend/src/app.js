@@ -36,11 +36,17 @@ app.use((req, res) => {
     })
 })
 
+// Every error leaves the API as JSON shaped { error, details? }.
 app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err.type === 'entity.parse.failed') {
         return res.status(400).json({
             error: "Invalid input"
+        })
+    }
+    if (err.type === 'entity.too.large') {
+        return res.status(413).json({
+            error: "Request body too large"
         })
     }
     console.error(err);

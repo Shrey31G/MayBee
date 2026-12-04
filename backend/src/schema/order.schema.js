@@ -8,6 +8,11 @@ export const orderSchema = z.object({
     price: z.number().min(1).max(99).int()
 })
 
+// optional header on POST /orders; header names arrive lowercased
+export const idempotencyHeaderSchema = z.object({
+    'idempotency-key': z.string().trim().min(1).max(255).optional()
+})
+
 export const orderIdParamsSchema = z.object({
     id: z.coerce.number().int().positive()
 })

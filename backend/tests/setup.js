@@ -15,6 +15,6 @@ if (process.env.DATABASE_URL && isSameDatabase(testUrl, process.env.DATABASE_URL
 // db/pool.js reads DATABASE_URL the first time it is imported, which happens
 // after this file runs, so the app's pool connects to the test database.
 process.env.DATABASE_URL = testUrl;
-process.env.JWT_SECRET = "maybee-test-secret";
+process.env.JWT_SECRET = "maybee-test-secret-not-for-real-use-0123456789";
 
 console.log(`Tests use ${describeDatabase(testUrl)}`);

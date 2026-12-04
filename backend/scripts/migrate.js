@@ -10,6 +10,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { describeDatabase, isSameDatabase } from "../src/db/dbUrl.js";
+import { withConnectRetry } from "../src/utils/retry.js";
 
 const DB_DIR = path.join(import.meta.dir, "..", "src", "db");
 const MIGRATIONS_DIR = path.join(DB_DIR, "migrations");
@@ -91,10 +92,20 @@ const files = [
 ];
 
 console.log(`Migrating ${target}`);
-const client = new pg.Client({ connectionString });
+let client;
 
 try {
-    await client.connect();
+    // a pg Client can't reconnect after a failed connect, so each try gets a new one
+    client = await withConnectRetry(async () => {
+        const candidate = new pg.Client({ connectionString });
+        try {
+            await candidate.connect();
+            return candidate;
+        } catch (err) {
+            await candidate.end().catch(() => { });
+            throw err;
+        }
+    });
 } catch (err) {
     if (err.code === "3D000") {
         fail(`Cannot connect: ${err.message}. Create the database first, then run this again.`);

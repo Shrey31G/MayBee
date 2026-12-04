@@ -10,6 +10,7 @@ import {
 import { getMarketSummaries, lockMarket } from "../services/market.service.js";
 import { cancelOpenOrders } from "../services/order.service.js";
 import { HttpError } from "../utils/httpError.js";
+import { isTransient } from "../utils/retry.js";
 import { validationFailed } from "../utils/validation.js";
 
 // GET /api/v1/markets?status=open|expired|resolved (public)
@@ -144,15 +145,7 @@ export const getTrades = async (req, res) => {
 export const createMarket = async (req, res) => {
     const result = createMarketSchema.safeParse(req.body);
     const user = req.user;
-    if (!result.success) {
-        return res.status(400).json({
-            error: "Validation error",
-            details: result.error.issues.map((issue) => ({
-                field: issue.path.join(', '),
-                error: issue.message
-            }))
-        })
-    }
+    if (!result.success) return validationFailed(res, result.error);
     const { title, expiry } = result.data;
 
     try {
@@ -262,6 +255,7 @@ export const splitContracts = async (req, res) => {
         if (err instanceof HttpError) {
             return res.status(err.status).json({ error: err.message });
         }
+        if (isTransient(err)) throw err; // retryOnConflict retries it or answers 503
         console.error(err);
         return res.status(500).json({ error: "Internal server error" })
     } finally {
@@ -341,6 +335,7 @@ export const mergeContracts = async (req, res) => {
         if (err instanceof HttpError) {
             return res.status(err.status).json({ error: err.message });
         }
+        if (isTransient(err)) throw err; // retryOnConflict retries it or answers 503
         console.error(err);
         return res.status(500).json({ error: "Internal server error" })
     } finally {
@@ -421,6 +416,7 @@ export const resolveMarket = async (req, res) => {
         if (err instanceof HttpError) {
             return res.status(err.status).json({ error: err.message });
         }
+        if (isTransient(err)) throw err; // retryOnConflict retries it or answers 503
         console.error(err);
         return res.status(500).json({ error: "Internal server error" })
     } finally {

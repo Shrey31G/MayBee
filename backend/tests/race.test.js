@@ -96,6 +96,27 @@ describe("races", () => {
         expect(rows[0].open).toBe(0);
     });
 
+    test("crossed orders on two markets at once both succeed (deadlock is retried)", async () => {
+        // u1 rests a SELL on market A, u2 rests a SELL on market B. Then u2 buys
+        // on A while u1 buys on B. Each transaction locks its taker's user row
+        // first and the maker's second, so the two lock u1 and u2 in opposite
+        // order: Postgres kills one with a deadlock error, and we retry it.
+        const marketA = await createMarket({ title: "Crossed market A?" });
+        const marketB = await createMarket({ title: "Crossed market B?" });
+        const u1 = await createHolder(marketA.id, 1, { name: "u1", extraFunds: 1000 });
+        const u2 = await createHolder(marketB.id, 1, { name: "u2", extraFunds: 1000 });
+        await placeOrder(u1, sell("yes", 50, 1, marketA.id));
+        await placeOrder(u2, sell("yes", 50, 1, marketB.id));
+
+        const [onA, onB] = await Promise.all([
+            placeOrder(u2, buy("yes", 50, 1, marketA.id)),
+            placeOrder(u1, buy("yes", 50, 1, marketB.id)),
+        ]);
+
+        expect([onA.status, onB.status]).toEqual([201, 201]);
+        expect([onA.body.order.order_status, onB.body.order.order_status]).toEqual(["filled", "filled"]);
+    });
+
     test("many orders at once on one market keep every invariant", async () => {
         const market = await createMarket();
         const traders = [];
@@ -122,9 +143,11 @@ describe("races", () => {
 
         const results = await Promise.all(orders.map(({ trader, order }) => placeOrder(trader, order)));
 
-        // never a crash; a refusal can only be a normal "not enough" 400
+        // never a crash (500). A refusal is either a normal "not enough" 400, or
+        // a 503 "busy" for an order that queued behind the others for longer
+        // than LOCK_TIMEOUT_MS (likely when every query crosses the internet)
         for (const res of results) {
-            expect([201, 400]).toContain(res.status);
+            expect([201, 400, 503]).toContain(res.status);
             if (res.status === 400) expect(res.body.error).toMatch(/^Insufficient/);
         }
         expect(results.filter((r) => r.status === 201).length).toBeGreaterThan(0);

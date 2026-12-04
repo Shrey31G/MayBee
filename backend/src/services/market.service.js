@@ -1,9 +1,23 @@
 import { HttpError } from "../utils/httpError.js";
 
+// The longest any lock wait in a market write may take (the market row, or a
+// user's row another market is using) before the request gives up with a 503,
+// instead of holding a pool connection indefinitely behind a stuck transaction.
+// LOCK_TIMEOUT_MS is checked at startup (config/env.js); read here on each call.
+const DEFAULT_LOCK_TIMEOUT_MS = 5000;
+const lockTimeoutMs = () => Number(process.env.LOCK_TIMEOUT_MS) || DEFAULT_LOCK_TIMEOUT_MS;
+
 // Locks one market row until COMMIT or ROLLBACK. Every write that changes a
 // market's orders or holdings takes this lock first, so writes to the same
 // market run one at a time and can never interleave.
 export async function lockMarket(client, marketId) {
+    // set_config(..., true) is SET LOCAL with a bound value: it lasts until the
+    // end of this transaction only. A plain SET would stick to the connection,
+    // and behind Neon's pooler (PgBouncer in transaction mode) that connection
+    // is shared with other clients. A timeout raises 55P03, which the route's
+    // retryOnConflict turns into a 503.
+    await client.query("SELECT set_config('lock_timeout', $1, true)", [`${lockTimeoutMs()}ms`]);
+
     const { rows } = await client.query(
         `
             SELECT id, title, creator_id, resolution, total_issued, expiry, created_at

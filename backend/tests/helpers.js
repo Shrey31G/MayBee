@@ -3,8 +3,12 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app.js";
 import pool from "../src/db/pool.js";
 import { checkInvariants } from "../src/db/invariants.js";
+import { resetRateLimits } from "../src/middleware/rateLimit.js";
+import { withConnectRetry } from "../src/utils/retry.js";
 
 export { pool };
+
+export const getBaseUrl = () => baseUrl;
 
 let server;
 let baseUrl;
@@ -18,6 +22,9 @@ export function useTestApp() {
     setDefaultTimeout(30_000);
 
     beforeAll(async () => {
+        // the first connection of a fresh process sometimes hits a DNS hiccup
+        // (seen with Bun on Windows), so warm the pool up with a few tries
+        await withConnectRetry(() => pool.query("SELECT 1"));
         server = app.listen(0, "127.0.0.1");
         await new Promise((resolve, reject) => {
             server.once("listening", resolve);
@@ -36,8 +43,9 @@ export function useTestApp() {
 }
 
 export async function resetDatabase() {
+    resetRateLimits();
     await pool.query(
-        "TRUNCATE wallet_events, fills, stock_balance, orders, markets, users RESTART IDENTITY CASCADE"
+        "TRUNCATE idempotency_keys, wallet_events, fills, stock_balance, orders, markets, users RESTART IDENTITY CASCADE"
     );
 }
 
