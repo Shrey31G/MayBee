@@ -21,7 +21,8 @@ const envSchema = z.object({
     // HS256 needs at least 256 bits of key
     JWT_SECRET: blankAsUnset(z.string({ error: "is required" })
         .min(32, "must be at least 32 characters (a long random string)")),
-    PORT: blankAsUnset(z.coerce.number().int().min(1).max(65535).default(3000)),
+    // 4000 by default: the Next.js frontend runs on 3000
+    PORT: blankAsUnset(z.coerce.number().int().min(1).max(65535).default(4000)),
     // How many proxies sit in front of the API (the host's load balancer,
     // say). Express then reads the real client IP from X-Forwarded-For,
     // which the rate limiter needs. 0 = no proxy (local development).

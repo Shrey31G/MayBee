@@ -1,0 +1,186 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * MayBee's one design system. Palette and type were dealt by the design skill
+ * for a fintech product, never picked by taste:
+ *   palette charcoal-room-sage: a near-black ground with a muted sage accent
+ *   type    Onest (headings 400, text 400/500) + JetBrains Mono for figures
+ *   radius  sharp (4 / 6 / 8)
+ * The interface stays almost all neutral; colour carries meaning only:
+ * the sage action colour, YES (sage) and NO (rose). Never violet.
+ */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-yes: var(--yes);
+  --color-no: var(--no);
+
+  --font-sans: var(--font-onest);
+  --font-heading: var(--font-onest);
+  --font-mono: var(--font-jetbrains-mono);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+
+  /* the one UI ease: no bounce, no overshoot */
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  color-scheme: dark;
+  --background: #1c1c1c;
+  --foreground: #f1f1ef;
+  --card: #262626;
+  --card-foreground: #f1f1ef;
+  --popover: #262626;
+  --popover-foreground: #f1f1ef;
+  --primary: #8fa68e;
+  --primary-foreground: #1c1c1c;
+  --secondary: #262626;
+  --secondary-foreground: #f1f1ef;
+  --muted: #262626;
+  --muted-foreground: #9a9b96;
+  --accent: #2e2e2d;
+  --accent-foreground: #f1f1ef;
+  --destructive: #e08b7d;
+  --border: rgb(241 241 239 / 0.13);
+  --input: rgb(241 241 239 / 0.2);
+  --ring: #8fa68e;
+  --chart-1: #8fa68e;
+  --chart-2: #d98a7e;
+  --yes: #8fa68e;
+  --no: #d98a7e;
+  --radius: 6px;
+  --nav: 72px;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --nav: 56px;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    scroll-padding-top: var(--nav);
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 400;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+  h3 {
+    letter-spacing: -0.02em;
+  }
+  /* text weights are 400 and 500 only */
+  strong,
+  b,
+  th {
+    font-weight: 500;
+  }
+  /* figures line up in columns */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  /* focus: a 2px ring in the action colour, 2px off the control, never animated */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* links in running text: rest on a faint hairline, an ink line draws left to right */
+  .link {
+    position: relative;
+    text-decoration: none;
+    background-image: linear-gradient(rgb(241 241 239 / 0.25), rgb(241 241 239 / 0.25));
+    background-size: 100% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+  }
+  .link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 120ms var(--ease-ui);
+  }
+  .link:hover::after,
+  .link:focus-visible::after {
+    transform: scaleX(1);
+    transform-origin: left;
+    transition-duration: 150ms;
+  }
+
+  /* a card that leads somewhere lifts 2px and its border darkens a step */
+  .card-link {
+    transition:
+      transform 120ms var(--ease-ui),
+      border-color 120ms var(--ease-ui);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .card-link:hover {
+      transform: translateY(-2px);
+      border-color: rgb(241 241 239 / 0.28);
+      transition-duration: 180ms;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, opacity !important;
+    animation: none !important;
+  }
+  .card-link:hover {
+    transform: none;
+  }
+}

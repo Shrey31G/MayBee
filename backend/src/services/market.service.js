@@ -47,19 +47,20 @@ export const lastYesPriceSql = (m) => `(
     LIMIT 1
 )`;
 
-// Every market with its status, best prices, last price and volume.
+// Every market with its status, categories, best prices, last price and volume.
 // best_buy_yes: cheapest way to get YES now, either a resting SELL YES
 //   (transfer) or 100 - the highest resting BUY NO (mint).
 // best_sell_yes: the highest resting BUY YES (selling only matches buys on
 //   the same side). The same for NO.
+// recent_volume: contracts traded in the last 7 days, which "trending" sorts by.
 const SUMMARY_SQL = `
     SELECT *
     FROM (
-        SELECT m.id, m.title, m.creator_id, m.resolution, m.total_issued, m.expiry, m.created_at,
+        SELECT m.id, m.title, m.categories, m.creator_id, m.resolution, m.total_issued, m.expiry, m.created_at,
                ${marketStatusSql("m")} AS status,
                book.best_buy_yes, book.best_buy_no, book.best_sell_yes, book.best_sell_no,
                ${lastYesPriceSql("m")} AS last_yes_price,
-               stats.volume, stats.trade_count
+               stats.volume, stats.trade_count, stats.recent_volume
         FROM markets m
         LEFT JOIN LATERAL (
             SELECT
@@ -73,17 +74,32 @@ const SUMMARY_SQL = `
             WHERE o.market_id = m.id AND o.order_status IN ('open', 'partially_filled')
         ) book ON TRUE
         LEFT JOIN LATERAL (
-            SELECT COALESCE(SUM(f.quantity), 0)::int AS volume, COUNT(*)::int AS trade_count
+            SELECT COALESCE(SUM(f.quantity), 0)::int AS volume,
+                   COUNT(*)::int AS trade_count,
+                   COALESCE(SUM(f.quantity) FILTER (WHERE f.created_at > NOW() - INTERVAL '7 days'), 0)::int AS recent_volume
             FROM fills f
             WHERE f.market_id = m.id
         ) stats ON TRUE
         WHERE ($1::int IS NULL OR m.id = $1)
+            AND ($3::text IS NULL OR $3 = ANY(m.categories))
     ) summary
     WHERE ($2::text IS NULL OR summary.status = $2)
-    ORDER BY summary.created_at DESC, summary.id DESC;
+    ORDER BY CASE WHEN $4 = 'trending' THEN summary.recent_volume END DESC NULLS LAST,
+             summary.created_at DESC, summary.id DESC;
 `;
 
-export async function getMarketSummaries(db, { marketId = null, status = null } = {}) {
-    const { rows } = await db.query(SUMMARY_SQL, [marketId, status]);
+export async function getMarketSummaries(db, { marketId = null, status = null, category = null, sort = 'newest' } = {}) {
+    const { rows } = await db.query(SUMMARY_SQL, [marketId, status, category, sort]);
     return rows;
+}
+
+// Each category with how many markets are open in it, for the filter bar.
+export async function getCategoryCounts(db) {
+    const { rows } = await db.query(`
+        SELECT category, COUNT(*)::int AS open_markets
+        FROM markets m, unnest(m.categories) AS category
+        WHERE m.resolution IS NULL AND m.expiry > NOW()
+        GROUP BY category;
+    `);
+    return Object.fromEntries(rows.map((r) => [r.category, r.open_markets]));
 }

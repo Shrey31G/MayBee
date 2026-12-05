@@ -2,26 +2,46 @@ import pool from "../db/pool.js";
 import {
     createMarketSchema,
     listMarketsSchema,
+    MARKET_CATEGORIES,
     marketIdParamsSchema,
     quantitySchema,
     resolveSchema,
     tradesQuerySchema
 } from "../schema/market.schema.js";
-import { getMarketSummaries, lockMarket } from "../services/market.service.js";
+import { getCategoryCounts, getMarketSummaries, lockMarket } from "../services/market.service.js";
 import { cancelOpenOrders } from "../services/order.service.js";
 import { HttpError } from "../utils/httpError.js";
 import { isTransient } from "../utils/retry.js";
 import { validationFailed } from "../utils/validation.js";
 
-// GET /api/v1/markets?status=open|expired|resolved (public)
+// GET /api/v1/markets?status=open|expired|resolved&category=crypto&sort=newest|trending (public)
 export const getMarkets = async (req, res) => {
     const query = listMarketsSchema.safeParse(req.query);
     if (!query.success) return validationFailed(res, query.error);
+    const { status, category, sort } = query.data;
 
     try {
-        const markets = await getMarketSummaries(pool, { status: query.data.status ?? null });
+        const markets = await getMarketSummaries(pool, { status: status ?? null, category: category ?? null, sort });
         return res.status(200).json({
             markets
+        })
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Internal server error" });
+    }
+}
+
+// GET /api/v1/markets/categories (public): every category, its label, and how
+// many markets are open in it
+export const getCategories = async (req, res) => {
+    try {
+        const counts = await getCategoryCounts(pool);
+        return res.status(200).json({
+            categories: Object.entries(MARKET_CATEGORIES).map(([slug, label]) => ({
+                slug,
+                label,
+                open_markets: counts[slug] ?? 0
+            }))
         })
     } catch (err) {
         console.error(err);
@@ -146,15 +166,15 @@ export const createMarket = async (req, res) => {
     const result = createMarketSchema.safeParse(req.body);
     const user = req.user;
     if (!result.success) return validationFailed(res, result.error);
-    const { title, expiry } = result.data;
+    const { title, expiry, categories } = result.data;
 
     try {
         const marketResult = await pool.query(
             `
-                INSERT INTO markets(title, creator_id, expiry)
-                VALUES ($1, $2, $3)
-                RETURNING id, title, creator_id, total_issued, expiry, created_at, resolution;
-            `, [title, user.id, expiry]
+                INSERT INTO markets(title, creator_id, expiry, categories)
+                VALUES ($1, $2, $3, $4)
+                RETURNING id, title, categories, creator_id, total_issued, expiry, created_at, resolution;
+            `, [title, user.id, expiry, categories]
         );
 
         return res.status(201).json({

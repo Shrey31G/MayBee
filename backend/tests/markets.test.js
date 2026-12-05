@@ -18,17 +18,20 @@ useTestApp();
 const inOneHour = () => new Date(Date.now() + 60 * 60 * 1000);
 
 describe("create market", () => {
-    test("an admin creates a market", async () => {
+    const valid = () => ({ title: "Will it rain in Mumbai tomorrow?", expiry: inOneHour(), categories: ["weather"] });
+
+    test("an admin creates a market with its categories", async () => {
         const admin = await createUser({ role: "admin" });
         const expiry = inOneHour();
         const res = await api("POST", "/api/v1/markets", {
             token: admin.token,
-            body: { title: "Will it rain in Mumbai tomorrow?", expiry },
+            body: { title: "Will it rain in Mumbai tomorrow?", expiry, categories: ["weather", "culture"] },
         });
 
         expect(res.status).toBe(201);
         expect(res.body.market).toMatchObject({
             title: "Will it rain in Mumbai tomorrow?",
+            categories: ["weather", "culture"],
             creator_id: admin.id,
             total_issued: 0,
             resolution: null,
@@ -36,23 +39,35 @@ describe("create market", () => {
         expect(new Date(res.body.market.expiry).getTime()).toBe(expiry.getTime());
     });
 
+    test("a category listed twice is kept once", async () => {
+        const admin = await createUser({ role: "admin" });
+        const res = await api("POST", "/api/v1/markets", {
+            token: admin.token,
+            body: { ...valid(), categories: ["crypto", "crypto", "finance"] },
+        });
+        expect(res.status).toBe(201);
+        expect(res.body.market.categories).toEqual(["crypto", "finance"]);
+    });
+
     test("a normal user gets 403", async () => {
         const user = await createUser();
-        const res = await api("POST", "/api/v1/markets", {
-            token: user.token,
-            body: { title: "Will it rain in Mumbai tomorrow?", expiry: inOneHour() },
-        });
+        const res = await api("POST", "/api/v1/markets", { token: user.token, body: valid() });
         expect(res.status).toBe(403);
     });
 
     test.each([
-        ["expiry in the past", { title: "Will it rain in Mumbai tomorrow?", expiry: new Date(Date.now() - 1000) }],
-        ["title too short", { title: "Rain?", expiry: inOneHour() }],
-        ["missing expiry", { title: "Will it rain in Mumbai tomorrow?" }],
-    ])("rejects %s with 400", async (_label, body) => {
+        ["expiry in the past", { expiry: new Date(Date.now() - 1000) }],
+        ["title too short", { title: "Rain?" }],
+        ["missing expiry", { expiry: undefined }],
+        ["missing categories", { categories: undefined }],
+        ["no categories", { categories: [] }],
+        ["an unknown category", { categories: ["weather", "gossip"] }],
+        ["four categories", { categories: ["weather", "culture", "sports", "politics"] }],
+    ])("rejects %s with 400", async (_label, patch) => {
         const admin = await createUser({ role: "admin" });
-        const res = await api("POST", "/api/v1/markets", { token: admin.token, body });
+        const res = await api("POST", "/api/v1/markets", { token: admin.token, body: { ...valid(), ...patch } });
         expect(res.status).toBe(400);
+        expect(res.body.error).toBe("Validation failed");
     });
 
     test("listing is public and newest first", async () => {

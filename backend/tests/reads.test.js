@@ -105,8 +105,56 @@ describe("GET /api/v1/markets (list)", () => {
         }
     });
 
-    test("rejects an unknown status with 400", async () => {
-        expect((await api("GET", "/api/v1/markets?status=closed")).status).toBe(400);
+    test("?category= shows only markets carrying that category", async () => {
+        const admin = await createUser({ role: "admin" });
+        const btc = await createMarket({ title: "Bitcoin above $50k at year end?", categories: ["crypto", "finance"], admin });
+        const rain = await createMarket({ title: "Rain in Mumbai tomorrow?", categories: ["weather"], admin });
+        const gold = await createMarket({ title: "Gold above $4,000 at year end?", categories: ["commodities", "finance"], admin });
+
+        const ids = async (query) => (await api("GET", `/api/v1/markets?${query}`)).body.markets.map((m) => m.id);
+        expect(await ids("category=crypto")).toEqual([btc.id]);
+        expect(await ids("category=finance")).toEqual([gold.id, btc.id]);
+        expect(await ids("category=weather")).toEqual([rain.id]);
+        expect(await ids("category=sports")).toEqual([]);
+        expect((await api("GET", "/api/v1/markets")).body.markets[0].categories).toEqual(["commodities", "finance"]);
+    });
+
+    test("?sort=trending puts the most traded markets of the last 7 days first", async () => {
+        const admin = await createUser({ role: "admin" });
+        const busy = await createMarket({ title: "Busy market question?", admin });
+        const quiet = await createMarket({ title: "Quiet market question?", admin });
+        const seller = await createHolder(busy.id, 5, { name: "seller" });
+        const buyer = await createUser({ name: "buyer", funds: 1000 });
+        await placeOrder(seller, sell("yes", 50, 5, busy.id));
+        await placeOrder(buyer, buy("yes", 50, 5, busy.id));
+
+        const newest = (await api("GET", "/api/v1/markets")).body.markets;
+        const trending = (await api("GET", "/api/v1/markets?sort=trending")).body.markets;
+        expect(newest.map((m) => m.id)).toEqual([quiet.id, busy.id]);
+        expect(trending.map((m) => [m.id, m.recent_volume])).toEqual([[busy.id, 5], [quiet.id, 0]]);
+    });
+
+    test.each(["status=closed", "category=gossip", "sort=popular"])("rejects ?%s with 400", async (query) => {
+        expect((await api("GET", `/api/v1/markets?${query}`)).status).toBe(400);
+    });
+});
+
+describe("GET /api/v1/markets/categories", () => {
+    test("lists every category with its label and how many markets are open in it", async () => {
+        const admin = await createUser({ role: "admin" });
+        await createMarket({ title: "Bitcoin above $50k at year end?", categories: ["crypto", "finance"], admin });
+        await createMarket({ title: "Gold above $4,000 at year end?", categories: ["commodities", "finance"], admin });
+        const closed = await createMarket({ title: "An expired finance question?", categories: ["finance"], admin });
+        await expireMarket(closed.id);
+
+        const res = await api("GET", "/api/v1/markets/categories");
+
+        expect(res.status).toBe(200);
+        expect(res.body.categories).toHaveLength(12);
+        const bySlug = Object.fromEntries(res.body.categories.map((c) => [c.slug, c]));
+        expect(bySlug.finance).toEqual({ slug: "finance", label: "Finance", open_markets: 2 });
+        expect(bySlug.crypto.open_markets).toBe(1);
+        expect(bySlug["tech-science"]).toEqual({ slug: "tech-science", label: "Tech & Science", open_markets: 0 });
     });
 });
 

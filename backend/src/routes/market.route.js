@@ -2,6 +2,7 @@ import { Router } from "express";
 import { adminCheck, requireAuth } from "../middleware/auth.js";
 import {
     createMarket,
+    getCategories,
     getMarket,
     getMarkets,
     getOrderBook,
@@ -16,6 +17,7 @@ export const marketRouter = Router();
 
 // public reads
 marketRouter.get('/', getMarkets);
+marketRouter.get('/categories', getCategories); // before /:id, which would read "categories" as an id
 marketRouter.get('/:id', getMarket);
 marketRouter.get('/:id/orderbook', getOrderBook);
 marketRouter.get('/:id/trades', getTrades);

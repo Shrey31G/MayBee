@@ -128,10 +128,11 @@ export async function createUser({ name = "user", role = "user", funds = 0 } = {
 export async function createMarket({
     title = "Will it rain in Mumbai tomorrow?",
     expiry = new Date(Date.now() + 24 * 60 * 60 * 1000),
+    categories = ["weather"],
     admin,
 } = {}) {
     admin ??= await createUser({ name: "admin", role: "admin" });
-    const res = await api("POST", "/api/v1/markets", { token: admin.token, body: { title, expiry } });
+    const res = await api("POST", "/api/v1/markets", { token: admin.token, body: { title, expiry, categories } });
     expect(res.status).toBe(201);
     return res.body.market;
 }

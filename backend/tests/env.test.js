@@ -20,7 +20,7 @@ describe("loadEnv", () => {
         expect(loadEnv({ DATABASE_URL: validUrl, JWT_SECRET: validSecret })).toEqual({
             DATABASE_URL: validUrl,
             JWT_SECRET: validSecret,
-            PORT: 3000,
+            PORT: 4000,
             TRUST_PROXY: 0,
             LOCK_TIMEOUT_MS: 5000,
             NODE_ENV: "development",
@@ -30,7 +30,7 @@ describe("loadEnv", () => {
     test("parses PORT and TRUST_PROXY from text, and treats an empty value as unset", () => {
         const env = loadEnv({ DATABASE_URL: validUrl, JWT_SECRET: validSecret, PORT: "4000", TRUST_PROXY: "1", NODE_ENV: "" });
         expect(env).toMatchObject({ PORT: 4000, TRUST_PROXY: 1, NODE_ENV: "development" });
-        expect(loadEnv({ DATABASE_URL: validUrl, JWT_SECRET: validSecret, PORT: "" }).PORT).toBe(3000);
+        expect(loadEnv({ DATABASE_URL: validUrl, JWT_SECRET: validSecret, PORT: "" }).PORT).toBe(4000);
     });
 
     test("lists every problem at once", () => {

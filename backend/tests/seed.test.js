@@ -7,8 +7,9 @@ import { api, createUser, getBaseUrl, pool, useTestApp } from "./helpers.js";
 useTestApp();
 
 describe("seed", () => {
-    test("builds six markets with history and a live book, and every invariant holds", async () => {
-        const result = await seed({ baseUrl: getBaseUrl(), db: pool, tradesPerMarket: 3, adminPassword: "admin-pass-for-tests", log: () => { } });
+    test("builds markets in every state with categories, history and a live book, and every invariant holds", async () => {
+        // the first six of the 31 cover every state; the full run takes minutes over a remote database
+        const result = await seed({ baseUrl: getBaseUrl(), db: pool, tradesPerMarket: 3, limit: 6, adminPassword: "admin-pass-for-tests", log: () => { } });
 
         expect(result.markets).toHaveLength(6);
         const { markets } = (await api("GET", "/api/v1/markets")).body;
@@ -16,7 +17,18 @@ describe("seed", () => {
         for (const market of markets) {
             expect(market.volume).toBeGreaterThan(0);
             expect(market.last_yes_price).not.toBeNull();
+            expect(market.categories.length).toBeGreaterThan(0);
         }
+
+        // a resolved market's trades happened before it closed, its payouts after
+        const resolved = markets.find((m) => m.status === "resolved");
+        const times = await pool.query(
+            `SELECT (SELECT MAX(created_at) FROM fills WHERE market_id = $1) AS last_fill,
+                    (SELECT MIN(created_at) FROM wallet_events WHERE market_id = $1 AND trxn_type = 'payout') AS paid`,
+            [resolved.id]
+        );
+        expect(times.rows[0].last_fill.getTime()).toBeLessThan(new Date(resolved.expiry).getTime());
+        expect(times.rows[0].paid.getTime()).toBeGreaterThan(new Date(resolved.expiry).getTime());
 
         // open markets have both sides of a book
         const open = markets.find((m) => m.status === "open");

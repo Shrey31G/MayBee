@@ -31,6 +31,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# private notes, kept out of the repo
+# private notes and local tooling, kept out of the repo
 notes/
 CLAUDE.md
+.claude/
