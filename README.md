@@ -4,12 +4,11 @@ MayBee is an order-book prediction market, inspired by prediction markets like K
 
 All money is demo money. You add it from the wallet and it can't be withdrawn.
 
-![The MayBee markets page](docs/screenshots/markets.png)
-
 ## Contents
 
 - [Features](#features)
 - [Tech stack](#tech-stack)
+- [Project layout](#project-layout)
 - [Architecture](#architecture)
 - [How matching works](#how-matching-works)
 - [The ledger and its invariants](#the-ledger-and-its-invariants)
@@ -18,8 +17,6 @@ All money is demo money. You add it from the wallet and it can't be withdrawn.
 - [Tests](#tests)
 - [Deploy](#deploy)
 - [API reference](#api-reference)
-- [Screenshots](#screenshots)
-- [Project layout](#project-layout)
 
 ## Features
 
@@ -60,6 +57,33 @@ All money is demo money. You add it from the wallet and it can't be withdrawn.
 | Database | PostgreSQL: a local Postgres, or [Neon](https://neon.tech) serverless Postgres. Only the `DATABASE_URL` changes. |
 | Web app | Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Recharts, SWR |
 | Tests | `bun test` integration tests against a real Postgres |
+
+## Project layout
+
+```text
+backend/
+  src/
+    index.js            startup: env check, database check, listen
+    app.js              Express app, routes, JSON errors
+    routes/             URL → middleware → controller
+    controller/         one function per endpoint (createOrder holds the matching engine)
+    services/           shared SQL: market lock and summaries, cancelling orders, idempotency
+    schema/             Zod schemas for every input
+    db/                 pool, schema.sql, migrations/, invariant checks
+    middleware/         requireAuth, adminCheck, rate limit
+    utils/              HttpError, deadlock retry, validation errors
+  scripts/              migrate.js, seed.js
+  tests/                integration tests and the reconcile helper
+frontend/
+  public/landing.html   the landing page at /, with its design kit in public/assets/
+  src/app/(app)/        markets, a market, portfolio, wallet, admin
+  src/app/(auth)/       sign in and sign up
+  src/actions/          Server Actions that call the API
+  src/lib/              API client, session, order preview, formatting
+  src/components/       UI, including the market page parts
+docs/deploy.md          how to put it online
+render.yaml             the API's settings for Render
+```
 
 ## Architecture
 
@@ -325,44 +349,6 @@ Every error is `{ error, details? }`:
 | 422 | An `Idempotency-Key` reused for a different order |
 | 429 | Too many sign-up or sign-in attempts (with `Retry-After`) |
 | 503 | The market stayed locked too long. Nothing was written, so it's safe to retry. |
-
-## Screenshots
-
-| | |
-| --- | --- |
-| ![Landing page](docs/screenshots/landing.png) | ![Markets](docs/screenshots/markets.png) |
-| **Landing page** at `/` | **Markets** by topic and status |
-| ![A market](docs/screenshots/market.png) | ![Portfolio](docs/screenshots/portfolio.png) |
-| **A market**: chart, order book, order form with preview, trades, position | **Portfolio**: balances, positions, orders and fills |
-| ![Wallet](docs/screenshots/wallet.png) | ![Admin](docs/screenshots/admin.png) |
-| **Wallet**: demo funds and the ledger | **Admin**: create, resolve and reconcile |
-
-<img src="docs/screenshots/market-phone.png" alt="A market on a phone" width="260">
-
-## Project layout
-
-```text
-backend/
-  src/
-    index.js            startup: env check, database check, listen
-    app.js              Express app, routes, JSON errors
-    routes/             URL → middleware → controller
-    controller/         one function per endpoint (createOrder holds the matching engine)
-    services/           shared SQL: market lock and summaries, cancelling orders, idempotency
-    schema/             Zod schemas for every input
-    db/                 pool, schema.sql, migrations/, invariant checks
-    middleware/         requireAuth, adminCheck, rate limit
-    utils/              HttpError, deadlock retry, validation errors
-  scripts/              migrate.js, seed.js
-  tests/                integration tests and the reconcile helper
-frontend/
-  public/landing.html   the landing page at /, with its design kit in public/assets/
-  src/app/(app)/        markets, a market, portfolio, wallet, admin
-  src/app/(auth)/       sign in and sign up
-  src/actions/          Server Actions that call the API
-  src/lib/              API client, session, order preview, formatting
-  src/components/       UI, including the market page parts
-```
 
 ## License
 
