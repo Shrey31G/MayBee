@@ -61,6 +61,12 @@ export async function reconcile() {
 // HTTP
 
 // body: an object is sent as JSON; a string is sent as-is (for malformed JSON tests).
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {{ token?: string, body?: unknown }} [options]
+ * @returns {Promise<{ status: number, body: any }>}
+ */
 export async function api(method, path, { token, body } = {}) {
     const headers = {};
     if (token) headers.authorization = `Bearer ${token}`;
@@ -125,6 +131,10 @@ export async function createUser({ name = "user", role = "user", funds = 0 } = {
     return user;
 }
 
+/**
+ * @param {{ title?: string, expiry?: Date, categories?: string[], admin?: { token: string } }} [options]
+ *   admin: who creates it (a new admin user when left out)
+ */
 export async function createMarket({
     title = "Will it rain in Mumbai tomorrow?",
     expiry = new Date(Date.now() + 24 * 60 * 60 * 1000),

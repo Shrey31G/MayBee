@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/actions/auth";
 import { Brand } from "@/components/brand";
-import { NavLinks } from "@/components/nav-links";
+import { NavLinks, TabBarLinks } from "@/components/nav-links";
 import { buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
@@ -31,7 +31,7 @@ export function SiteHeader() {
 // (usePathname is request data); the real nav replaces it in a moment.
 function HeaderFallback() {
   return (
-    <div className="flex items-center gap-3" aria-hidden="true">
+    <div className="hidden items-center gap-3 md:flex" aria-hidden="true">
       <span className="flex h-11 items-center px-3 text-[15px] font-medium text-muted-foreground">Markets</span>
     </div>
   );
@@ -47,9 +47,20 @@ async function HeaderSession() {
 
   return (
     <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-      <nav aria-label="Main" className="overflow-x-auto">
+      {/* wide screens: the links in the top bar */}
+      <nav aria-label="Main" className="hidden md:block">
         <NavLinks links={links} />
       </nav>
+      {/* phones: a tab bar along the bottom (the top bar keeps the logo and the account
+          buttons). Signed out there is only Markets, which the logo already opens. */}
+      {user && (
+        <nav
+          aria-label="Main"
+          className="fixed inset-x-0 bottom-0 z-10 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <TabBarLinks links={links} />
+        </nav>
+      )}
       {user ? (
         <div className="flex items-center gap-3">
           <Link

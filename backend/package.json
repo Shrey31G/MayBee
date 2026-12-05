@@ -7,6 +7,7 @@
     "dev": "bun --watch src/index.js",
     "start": "bun src/index.js",
     "test": "bun test",
+    "typecheck": "tsc --noEmit",
     "db:migrate": "bun scripts/migrate.js",
     "db:migrate:test": "bun scripts/migrate.js --test",
     "db:seed": "bun scripts/seed.js"

@@ -107,7 +107,7 @@ describe("Idempotency-Key on POST /orders", () => {
                 ...(key === undefined ? {} : { "idempotency-key": key }),
             },
             body: JSON.stringify(order),
-        }).then(async (res) => ({ status: res.status, headers: res.headers, body: await res.json() }));
+        }).then(async (res) => ({ status: res.status, headers: res.headers, body: /** @type {any} */ (await res.json()) }));
     const countOrders = async () => Number((await pool.query("SELECT COUNT(*) FROM orders")).rows[0].count);
 
     test("sending the same request twice places one order and replays the first response", async () => {

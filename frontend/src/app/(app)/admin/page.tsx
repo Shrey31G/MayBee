@@ -71,11 +71,12 @@ async function AdminContent() {
             </div>
           ) : (
             <ul className="mt-5 grid gap-3">
-              {reconcile.data.checks.map((check) => (
+              {/* numbered by position: invariant 5 has two checks (money, and contracts) */}
+              {reconcile.data.checks.map((check, i) => (
                 <li key={check.name} className="rounded-md border bg-background p-4">
                   <div className="flex items-start justify-between gap-4">
                     <p className="text-sm">
-                      <span className="num text-muted-foreground">{check.invariant}.</span> {check.description}
+                      <span className="num text-muted-foreground">{i + 1}.</span> {check.description}
                     </p>
                     <span className={cn("shrink-0 text-sm font-medium", check.ok ? "text-yes" : "text-destructive")}>
                       {check.ok ? "Passes" : `Fails (${check.violations.length})`}

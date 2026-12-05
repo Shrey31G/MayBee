@@ -42,10 +42,12 @@ export const retryOnConflict = (handler, { attempts = 3 } = {}) =>
     };
 
 // Network errors worth one more try when first connecting: a DNS hiccup, or a
-// hosted database (Neon) still waking up from sleep.
+// hosted database (Neon) still waking up from sleep. Five tries wait 1+2+3+4 =
+// 10 seconds in all: Bun on Windows can fail its first few DNS lookups for
+// several seconds, which three tries (3 seconds) didn't always cover.
 const CONNECT_ERRORS = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED']);
 
-export async function withConnectRetry(fn, { attempts = 3, delayMs = 1000 } = {}) {
+export async function withConnectRetry(fn, { attempts = 5, delayMs = 1000 } = {}) {
     for (let attempt = 1; ; attempt += 1) {
         try {
             return await fn();

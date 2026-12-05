@@ -104,7 +104,7 @@ function makeApi(baseUrl) {
                 continue;
             }
             if (!res.ok) {
-                throw new Error(`${method} ${path} failed with ${res.status}: ${data?.error ?? "no body"}`);
+                throw new Error(`${method} ${path} failed with ${res.status}: ${/** @type {any} */ (data)?.error ?? "no body"}`);
             }
             return data;
         }
@@ -264,6 +264,9 @@ async function inBatches(items, limit, task) {
     return results;
 }
 
+/**
+ * @param {{ baseUrl: string, db: import("pg").Pool, tradesPerMarket?: number, limit?: number, adminPassword?: string, log?: (...args: any[]) => void }} options
+ */
 export async function seed({ baseUrl, db, tradesPerMarket = 10, limit = MARKETS.length, adminPassword, log = console.log }) {
     const call = makeApi(baseUrl);
 
@@ -333,7 +336,8 @@ async function main() {
         const server = app.listen(0, "127.0.0.1");
         await new Promise((resolve) => server.once("listening", resolve));
         try {
-            const result = await seed({ baseUrl: `http://127.0.0.1:${server.address().port}`, db: pool });
+            const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+            const result = await seed({ baseUrl: `http://127.0.0.1:${port}`, db: pool });
             const checks = await checkInvariants();
             console.log(`\nSeeded ${result.markets.length} markets.`);
             console.log(`Invariants: ${checks.every((c) => c.ok) ? "all passing" : "FAILING, see /api/v1/admin/reconcile"}`);

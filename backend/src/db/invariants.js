@@ -127,7 +127,7 @@ export async function checkInvariants(db = pool) {
     const client = await db.connect();
     try {
         // a multi-statement query returns one result per statement: BEGIN, each check, COMMIT
-        const results = await client.query(BATCH);
+        const results = /** @type {import("pg").QueryResult[]} */ (/** @type {unknown} */ (await client.query(BATCH)));
         const checkResults = results.slice(1, -1);
         return CHECKS.map((check, i) => ({
             invariant: check.invariant,
