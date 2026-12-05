@@ -16,6 +16,7 @@ All money is demo money. You add it from the wallet and it can't be withdrawn.
 - [Concurrency](#concurrency)
 - [Run it locally](#run-it-locally)
 - [Tests](#tests)
+- [Deploy](#deploy)
 - [API reference](#api-reference)
 - [Screenshots](#screenshots)
 - [Project layout](#project-layout)
@@ -254,6 +255,10 @@ bun run lint
 bunx tsc --noEmit
 bun run build
 ```
+
+## Deploy
+
+The live setup runs on free plans, all in Singapore next to the database: the database on Neon, the API on Render, and the web app on Vercel. [`render.yaml`](render.yaml) describes the API service and [`frontend/vercel.json`](frontend/vercel.json) pins the web app's region. The step-by-step guide, including the accounts you need and how to load the demo data, is in [docs/deploy.md](docs/deploy.md).
 
 ## API reference
 

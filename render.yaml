@@ -1,0 +1,24 @@
+# Render Blueprint for the MayBee API (backend/). In Render: New > Blueprint,
+# pick this repository, and Render creates the service from this file.
+# Step-by-step guide: docs/deploy.md
+services:
+  - type: web
+    name: maybee-api
+    runtime: node            # Render's Node runtime includes Bun
+    rootDir: backend
+    plan: free               # sleeps after 15 idle minutes; any paid plan stays on
+    region: singapore        # next to the Neon database (ap-southeast-1)
+    # migrate is safe to re-run: each file in src/db/migrations runs once
+    buildCommand: bun install --frozen-lockfile && bun run db:migrate
+    startCommand: bun src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false          # Render asks for it: the production Neon connection string
+      - key: JWT_SECRET
+        generateValue: true  # Render makes a random 256-bit secret
+      - key: NODE_ENV
+        value: production
+      - key: BUN_VERSION
+        value: 1.4.4
+      # PORT is set by Render itself
