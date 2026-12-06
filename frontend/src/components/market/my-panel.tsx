@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react";
 import { mergePairs, splitPairs } from "@/actions/trading";
 import { CancelButton } from "@/components/cancel-button";
 import { Field, FormStatus, SubmitButton } from "@/components/form-parts";
+import { Pager, usePaged } from "@/components/pager";
 import { SideTag } from "@/components/page-parts";
 import { formatMoney, formatPrice, statusLabel } from "@/lib/format";
 import type { MarketLive, MarketStatus } from "@/lib/types";
@@ -103,25 +104,31 @@ export function SplitMerge({ marketId, status, onDone }: { marketId: number; sta
   );
 }
 
+const ORDERS_PAGE_SIZE = 5;
+
 export function MyOpenOrders({ orders, onChange }: { orders: Me["openOrders"]; onChange: () => void }) {
+  const { rows, pager } = usePaged(orders, ORDERS_PAGE_SIZE);
   if (orders.length === 0) {
     return <p className="text-muted-foreground">No open orders in this market.</p>;
   }
   return (
-    <ul className="grid gap-3">
-      {orders.map((o) => (
-        <li key={o.id} className="flex items-center justify-between gap-3 rounded-md border bg-background p-3">
-          <div className="min-w-0 text-sm">
-            <div>
-              {o.order_type === "buy" ? "Buy" : "Sell"} <SideTag side={o.side} /> at <span className="num">{formatPrice(o.price)}</span>
+    <div className="grid gap-4">
+      <ul className="grid gap-3">
+        {rows.map((o) => (
+          <li key={o.id} className="flex items-center justify-between gap-3 rounded-md border bg-background p-3">
+            <div className="min-w-0 text-sm">
+              <div>
+                {o.order_type === "buy" ? "Buy" : "Sell"} <SideTag side={o.side} /> at <span className="num">{formatPrice(o.price)}</span>
+              </div>
+              <div className="text-muted-foreground">
+                <span className="num">{o.remaining_quantity}</span> of <span className="num">{o.quantity}</span> left · {statusLabel[o.order_status]}
+              </div>
             </div>
-            <div className="text-muted-foreground">
-              <span className="num">{o.remaining_quantity}</span> of <span className="num">{o.quantity}</span> left · {statusLabel[o.order_status]}
-            </div>
-          </div>
-          <CancelButton orderId={o.id} onDone={onChange} label="Cancel" />
-        </li>
-      ))}
-    </ul>
+            <CancelButton orderId={o.id} onDone={onChange} label="Cancel" />
+          </li>
+        ))}
+      </ul>
+      <Pager {...pager} label="My open orders" />
+    </div>
   );
 }

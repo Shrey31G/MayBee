@@ -4,7 +4,10 @@ import type { BookLevel, OrderBook, Side } from "@/lib/types";
 
 // Resting orders summed per price, for each side: sell orders (asks) above the
 // line, the cheapest nearest it; buy orders (bids) below, the highest first.
-// The bar behind a row shows its size against the biggest level on that side.
+// The bar behind a row shows its size against the biggest level shown on that
+// side. Like a trading app's depth view, each half shows only the prices
+// closest to the line, so the book keeps its size in a busy market.
+const DEPTH = 6;
 export function OrderBookView({ book }: { book: OrderBook }) {
   return (
     <div className="grid gap-8 md:grid-cols-2">
@@ -16,7 +19,10 @@ export function OrderBookView({ book }: { book: OrderBook }) {
 
 function BookSide({ side, asks, bids, bestBuy }: { side: Side; asks: BookLevel[]; bids: BookLevel[]; bestBuy: number | null }) {
   const label = side === "yes" ? "YES" : "NO";
-  const max = Math.max(1, ...asks.map((l) => l.quantity), ...bids.map((l) => l.quantity));
+  // asks arrive cheapest first and bids highest first: the first few are the closest to the line
+  const shownAsks = asks.slice(0, DEPTH);
+  const shownBids = bids.slice(0, DEPTH);
+  const max = Math.max(1, ...shownAsks.map((l) => l.quantity), ...shownBids.map((l) => l.quantity));
   const lowestAsk = asks[0]?.price ?? null;
   // the cheapest way in can be a mint: meeting a bid on the other side
   const viaMint = bestBuy !== null && (lowestAsk === null || bestBuy < lowestAsk);
@@ -35,19 +41,31 @@ function BookSide({ side, asks, bids, bestBuy }: { side: Side; asks: BookLevel[]
         <span>Contracts</span>
       </div>
       <ul aria-label={`${label} sell orders`}>
+        <MorePrices count={asks.length - shownAsks.length} kind="higher" />
         {asks.length === 0 && <li className="py-1.5 text-sm text-muted-foreground">No sell orders</li>}
-        {[...asks].reverse().map((l) => (
+        {[...shownAsks].reverse().map((l) => (
           <Level key={l.price} level={l} max={max} tone="neutral" kind="to sell" />
         ))}
       </ul>
       <div aria-hidden="true" className="my-1.5 h-px bg-foreground/25" />
       <ul aria-label={`${label} buy orders`}>
-        {bids.map((l) => (
+        {shownBids.map((l) => (
           <Level key={l.price} level={l} max={max} tone={side} kind="to buy" />
         ))}
         {bids.length === 0 && <li className="py-1.5 text-sm text-muted-foreground">No buy orders</li>}
+        <MorePrices count={bids.length - shownBids.length} kind="lower" />
       </ul>
     </div>
+  );
+}
+
+// the prices left out, further from the line
+function MorePrices({ count, kind }: { count: number; kind: "higher" | "lower" }) {
+  if (count <= 0) return null;
+  return (
+    <li className="px-2 py-1 text-[13px] text-muted-foreground">
+      +<span className="num">{count}</span> {kind} {count === 1 ? "price" : "prices"}
+    </li>
   );
 }
 

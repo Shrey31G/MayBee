@@ -1,17 +1,23 @@
+"use client";
+
+import { Pager, usePaged } from "@/components/pager";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import type { Trade } from "@/lib/types";
 
-// Recent fills, newest first. Every trade is shown as its YES price; the
-// taker's own move says which side moved the price.
+const PAGE_SIZE = 10;
+
+// Recent fills, newest first, a page at a time. Every trade is shown as its
+// YES price; the taker's own move says which side moved the price.
 export function TradesList({ trades }: { trades: Trade[] }) {
+  const { rows, pager } = usePaged(trades, PAGE_SIZE);
   if (trades.length === 0) {
     return <p className="text-muted-foreground">No trades yet.</p>;
   }
   return (
-    <div className="max-h-96 overflow-y-auto">
+    <div className="grid gap-4">
       <table className="w-full text-sm">
         <caption className="sr-only">Recent trades, newest first</caption>
-        <thead className="sticky top-0 bg-card">
+        <thead>
           <tr className="text-[13px] text-muted-foreground">
             <th scope="col" className="py-2 text-left font-medium">Time</th>
             <th scope="col" className="py-2 text-left font-medium">Trade</th>
@@ -20,7 +26,7 @@ export function TradesList({ trades }: { trades: Trade[] }) {
           </tr>
         </thead>
         <tbody>
-          {trades.slice(0, 40).map((t) => (
+          {rows.map((t) => (
             <tr key={t.id} className="border-t">
               <td className="py-2 text-muted-foreground">{formatDateTime(t.created_at)}</td>
               <td className="py-2">
@@ -33,6 +39,7 @@ export function TradesList({ trades }: { trades: Trade[] }) {
           ))}
         </tbody>
       </table>
+      <Pager {...pager} label="Recent trades" />
     </div>
   );
 }
