@@ -11,10 +11,19 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // / is the static landing page in public/landing.html (built with its own
-  // design kit in public/assets). A rewrite keeps the address as /.
+  // The marketing pages are static files in public/ (built with their own
+  // design kit in public/assets). Rewrites keep the clean addresses.
   async rewrites() {
-    return { beforeFiles: [{ source: "/", destination: "/landing.html" }], afterFiles: [], fallback: [] };
+    return {
+      beforeFiles: [
+        { source: "/", destination: "/landing.html" },
+        { source: "/how-it-works", destination: "/how-it-works.html" },
+        { source: "/ledger", destination: "/ledger.html" },
+        { source: "/faq", destination: "/faq.html" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
 };
 

@@ -75,7 +75,7 @@ backend/
   scripts/              migrate.js, seed.js
   tests/                integration tests and the reconcile helper
 frontend/
-  public/landing.html   the landing page at /, with its design kit in public/assets/
+  public/*.html         the home page and the how-it-works, ledger and FAQ pages (design kit in public/assets/)
   src/app/(app)/        markets, a market, portfolio, wallet, admin
   src/app/(auth)/       sign in and sign up
   src/actions/          Server Actions that call the API

@@ -48,122 +48,30 @@
 <link rel="modulepreload" href="assets/moments/moments.js">
 <link rel="modulepreload" href="assets/moments/lib.js">
 <link rel="modulepreload" href="assets/moments/iris-opens/moment.js">
-<!-- page CSS: only inside the visuals (MayBee's own screens, drawn as live HTML) and one --p-h for the steps -->
-<style>
-  /* hero: MayBee's markets window and the order card over its lower-left corner */
-  .hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
-  @media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
-  .mb-win { background: #fff; color: #16181a; border-radius: 12px; overflow: hidden; font: 400 14px/1.4 var(--font-text);
-    box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 24px 60px -28px rgb(0 0 0 / .45); text-align: left; }
-  .mb-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; color: #5d6268; }
-  .mb-win__dots { display: flex; gap: 6px; } .mb-win__dots i { width: 10px; height: 10px; border-radius: 50%; background: #dcdfe2; }
-  .mb-win__body { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 460px; }
-  .mb-side { padding: 14px 10px; border-right: 1px solid rgb(0 0 0 / .07); display: grid; align-content: start; gap: 2px; font-size: 13px; color: #4d5257; }
-  .mb-side > span { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 8px; border-radius: 7px; }
-  .mb-side > span.is-on { background: rgb(0 0 0 / .05); color: #16181a; font-weight: 500; }
-  .mb-side em { font-style: normal; color: #8a8f94; font-variant-numeric: tabular-nums; }
-  .mb-main { padding: 16px 18px; padding-right: var(--ly-cut-room, 48px); display: grid; align-content: start; gap: 12px; min-width: 0; }
-  .mb-main h4 { font: 500 16px/1.2 var(--font-text); letter-spacing: -0.01em; margin: 0; }
-  .mb-rows { display: grid; border-top: 1px solid rgb(0 0 0 / .07); }
-  .mb-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; }
-  .mb-row b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mb-row small { color: #6b7076; font-size: 13px; }
-  .mb-px { justify-self: end; font: 500 13px/1 var(--font-mono); padding: 5px 7px; border-radius: 6px; }
-  .mb-px--yes { background: #e4ece3; color: #2f4a2e; } .mb-px--no { background: #f6e4e0; color: #7a3326; }
-  .mb-card { background: #fff; color: #16181a; border-radius: 12px; padding: 14px 16px; font: 400 14px/1.4 var(--font-text); text-align: left;
-    box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 18px 44px -20px rgb(0 0 0 / .45); }
-  .mb-card__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .mb-card h5 { margin: 0 0 4px; font: 500 14px/1.3 var(--font-text); }
-  .mb-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 13px; font-weight: 500; background: #e4ece3; color: #2f4a2e; }
-  .mb-line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #3d4247; border-top: 1px solid rgb(0 0 0 / .06); }
-  .mb-line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e4ece3; color: #2f4a2e; font-style: normal; font-size: 13px; font-weight: 500; }
-  .mb-line b { font-weight: 500; color: #16181a; }
-  @media (max-width: 639px) { .mb-win__body { grid-template-columns: 1fr; } .mb-side { display: none; } }
-
-  /* the app frame (sections-library.md, app-frame): the order list beside one market's book */
-  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
-  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
-  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
-  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
-  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
-  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
-  @media (max-width: 1023px) {
-    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .app > .app__pane--list { max-height: 252px; }
-    .app > .app__pane--list::after { display: none; }
-    .app .ui-win__side { display: none; }
-    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
-    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
-  }
-  @media (max-width: 639px) {
-    .app.ui { grid-template-rows: minmax(0, 1fr); }
-    .app > .app__pane--list { display: none; }
-    .app > .app__pane + .app__pane { border-top: 0; }
-  }
-  /* the open market: its prices, both sides' resting orders and the order being placed */
-  .mb-book { padding: 18px 22px; display: grid; gap: 16px; font: 400 13px/1.4 var(--font-text); color: var(--u-ink); }
-  .mb-book__head small { display: block; color: var(--u-muted); }
-  .mb-book__head b { display: block; font: 500 16px/1.3 var(--font-text); margin-top: 2px; }
-  .mb-book__prices { display: flex; gap: 28px; }
-  .mb-book__prices span { display: block; color: var(--u-muted); }
-  .mb-book__prices strong { font: 500 20px/1.2 var(--font-mono); }
-  .mb-book__sides { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .mb-book__side h6 { margin: 0 0 6px; font: 500 13px/1 var(--font-text); }
-  .mb-lvl { position: relative; display: flex; justify-content: space-between; padding: 5px 8px; font-family: var(--font-mono); }
-  .mb-lvl::before { content: ""; position: absolute; inset: 2px auto 2px 0; width: var(--d, 40%); border-radius: 4px; background: rgb(0 0 0 / .06); }
-  .mb-lvl--yes::before { background: #dfe8de; } .mb-lvl--no::before { background: #f3dfda; }
-  .mb-lvl > span { position: relative; }
-  .mb-split { height: 1px; background: var(--u-line); margin: 4px 0; }
-  .mb-ticket { border: 1px solid var(--u-line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
-  .mb-ticket__go { justify-self: start; margin-top: 4px; padding: 7px 12px; border-radius: 7px; background: #2f4a2e; color: #fff; font-weight: 500; }
-  @media (max-width: 639px) { .mb-book__sides { grid-template-columns: 1fr; } .mb-book__side + .mb-book__side { display: none; } }
-
-  /* the steps: one panel height for the three */
-  #how .panel { --p-h: 300px; }
-  @media (max-width: 639px) { #how .panel { --p-h: 200px; } }
-
-  /* the reconcile screen in the ledger section */
-  .mb-recon { padding: 18px 22px; display: grid; gap: 10px; font: 400 13px/1.45 var(--font-text); color: var(--u-ink); }
-  .mb-recon__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .mb-recon__head b { font: 500 16px/1.2 var(--font-text); }
-  .mb-recon__head small { color: var(--u-muted); }
-  .mb-check { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--u-line); }
-  .mb-check i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #e4ece3; color: #2f4a2e; font-style: normal; font-weight: 500; }
-  .mb-check em { font-style: normal; color: #2f4a2e; font-weight: 500; }
-  /* the ledger rows of one order, and the wallet beside the questions */
-  .mb-ledger, .mb-wallet { margin-top: var(--s-6); padding: 16px 20px; display: grid; gap: 2px; font: 400 13px/1.45 var(--font-text); color: var(--u-ink); }
-  .mb-ledger__head, .mb-wallet__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; }
-  .mb-ledger__head b, .mb-wallet__head b { font: 500 15px/1.2 var(--font-text); }
-  .mb-ledger__head small, .mb-wallet__head small { color: var(--u-muted); }
-  .mb-ledger__row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; gap: 10px; padding: 8px 0; border-top: 1px solid var(--u-line); }
-  .mb-ledger__row > span:nth-child(2) { color: var(--u-muted); }
-  .mb-ledger__row .num { text-align: right; font-family: var(--font-mono); }
-  .mb-wallet__figs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-bottom: 10px; }
-  .mb-wallet__figs span { display: block; color: var(--u-muted); }
-  .mb-wallet__figs strong { font: 500 20px/1.2 var(--font-mono); }
-</style>
+<link rel="stylesheet" href="landing.css">
 </head>
 <body>
 <!-- type: software (a fintech app; site-kind software)
      deal: hero collage, nav nav-centre, close close-type, footer footer-statement, rhythm space, buttons arrow,
            mark initial, ground sky, palette charcoal-room-sage, type onest
      effect: grain-gradient in the hero's art frame (the one live ground)
-     moments: iris-opens on the ledger section: the inverse ground opens through a disc, so the one
-              section about where the money goes is the one the visitor remembers -->
+     moments: iris-opens on the order-book section here, and on the ledger page's section
+     pages: this home page, /how-it-works, /ledger and /faq share the header and footer;
+            site-session.js swaps the sign-up actions when the visitor is signed in -->
 
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
-    <a class="nav__logo" href="#top"><span class="mark mark--initial" aria-hidden="true">M</span>MayBee</a>
+    <a class="nav__logo" href="/"><span class="mark mark--initial" aria-hidden="true">M</span>MayBee</a>
     <nav class="nav__links" aria-label="Main">
-      <div class="nav__item"><a class="nav__link" href="#markets">Markets</a></div>
-      <div class="nav__item"><a class="nav__link" href="#how">Trading</a></div>
-      <div class="nav__item"><a class="nav__link" href="#ledger">Ledger</a></div>
-      <div class="nav__item"><a class="nav__link" href="#questions">Questions</a></div>
+      <div class="nav__item"><a class="nav__link" href="/markets">Markets</a></div>
+      <div class="nav__item"><a class="nav__link" href="/how-it-works">How it works</a></div>
+      <div class="nav__item"><a class="nav__link" href="/ledger">Ledger</a></div>
+      <div class="nav__item"><a class="nav__link" href="/faq">Questions</a></div>
     </nav>
     <div class="nav__actions">
-      <a class="nav__link" href="/login">Sign in</a>
-      <a class="btn btn--primary" href="/signup">Create an account</a>
+      <a class="nav__link" href="/login" data-signed-in="/portfolio|Portfolio">Sign in</a>
+      <a class="btn btn--primary" href="/signup" data-signed-in="/markets|Go to markets">Create an account</a>
     </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -177,7 +85,7 @@
       <div class="hero__text span-5">
         <h1 id="hero-h">Prediction market trading with demo money</h1>
         <p class="hero__lead">Buy YES or NO on real questions, from the Fed&rsquo;s next decision to Super Bowl LXI. A contract pays $1.00 if its side wins, and the order book shows every resting price.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="/signup">Create an account<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/markets">See the markets</a></div>
+        <div class="btn-row"><a class="btn btn--primary" href="/signup" data-signed-in="/markets|Go to markets">Create an account<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/markets" data-signed-in="/portfolio|Your portfolio">See the markets</a></div>
         <p class="hero__proof">Free, and the money is play money: nothing can be withdrawn.</p>
       </div>
       <div class="hero__art span-6 start-7" data-fx="grain-gradient" data-fx-seed="14" data-fx-palette='{"bg":"#c6d3df","surface":"#d6e0e9","ink":"#25303a","accent":"#3f6a92"}' role="img" aria-label="MayBee's markets list with YES prices, and an order for 10 YES filling at the resting price">
@@ -211,7 +119,7 @@
     </div></div>
   </section>
 
-  <section class="section" id="markets" aria-labelledby="markets-h">
+  <section class="section ground-surface" id="markets" aria-labelledby="markets-h" data-moment="iris-opens" data-moment-opts='{"from": "base"}'>
     <div class="wrap">
       <div class="grid">
         <div class="section-head span-5">
@@ -294,135 +202,6 @@
       </div>
     </div>
   </section>
-
-  <section class="section" id="how" aria-labelledby="how-h" style="--hm: 2">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="how-h">Trade a market in 3 steps</h2>
-      </div>
-      <div class="grid">
-        <article class="card card--row span-4">
-          <span class="step-num">1</span>
-          <h3>Add demo funds</h3>
-          <p>Top up as much as $10,000 at a time from the wallet. It is play money and is labelled so.</p>
-          <a class="link" href="/wallet">Open the wallet</a>
-          <div class="panel">
-            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:max(20px, 50% - 190px);--ay:calc(100% - 180px);--ay-sm:calc(100% - 180px)" data-ui-loop>
-              <div class="ui ui-notify" data-ui="notify">
-                <ul class="ui-notify__list" data-notify-list>
-                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Demo funds added<time>now</time></span><span class="ui-note__body">$500.00 is in your available cash</span></span></li>
-                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Split 20 pairs<time>2m</time></span><span class="ui-note__body">Paid $20.00 for 20 YES and 20 NO</span></span></li>
-                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Demo funds added<time>1d</time></span><span class="ui-note__body">$1,000.00 is in your available cash</span></span></li>
-                </ul>
-              </div>
-            </div></div>
-          </div>
-        </article>
-        <article class="card card--row span-4">
-          <span class="step-num">2</span>
-          <h3>Buy YES or NO at your price</h3>
-          <p>When the book has a cheaper seller, you pay their price and the difference comes back.</p>
-          <div class="panel">
-            <div class="stage"><div class="at-rise fit" style="--fit-max:340px;--ax:max(20px, 50% - 170px);--ay:40px">
-              <div class="ui ui-panel ui-checks" data-ui="checklist">
-                <div class="ui-checks__head">
-                  <div class="ui-title">Buy 10 YES at 41¢</div>
-                  <span class="ui-spacer"></span>
-                  <div class="ui-meta" data-checks-count>2 of 4</div>
-                </div>
-                <div class="ui-checks__bar"><i data-checks-bar style="--k:0.5"></i></div>
-                <ul class="ui-checks__list">
-                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">$4.10 set aside from your cash</span></li>
-                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">6 bought from a seller at 39¢</span></li>
-                  <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">4 new pairs made with a NO bid</span></li>
-                  <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">$0.16 back to your cash</span></li>
-                </ul>
-              </div>
-            </div></div>
-          </div>
-        </article>
-        <article class="card card--row span-4">
-          <span class="step-num">3</span>
-          <h3>Collect $1.00 per winning contract</h3>
-          <p>When the question resolves, every winning contract pays $1.00 straight into your cash.</p>
-          <a class="link" href="/markets?status=resolved">See resolved markets</a>
-          <div class="panel">
-            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:max(20px, 50% - 190px);--ay:calc(100% - 180px);--ay-sm:calc(100% - 180px)">
-              <div class="ui ui-notify" data-ui="notify">
-                <ul class="ui-notify__list" data-notify-list>
-                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Resolved YES<time>now</time></span><span class="ui-note__body">Spain won the 2026 World Cup: paid $35.00</span></span></li>
-                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></span><span class="ui-note__text"><span class="ui-note__title">2 open orders cancelled<time>now</time></span><span class="ui-note__body">$8.10 held for them is back in your cash</span></span></li>
-                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Resolved YES<time>3w</time></span><span class="ui-note__body">Democrats won the Senate: paid $12.00</span></span></li>
-                </ul>
-              </div>
-            </div></div>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section ground-inverse" id="ledger" aria-labelledby="ledger-h" data-moment="iris-opens" data-moment-opts='{"from": "base"}'>
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5">
-          <div class="section-head">
-            <h2 id="ledger-h">The MayBee ledger, checked 6 ways</h2>
-          </div>
-          <p>Each move of money is two rows that sum to zero: out of one pocket, into another. The checks run after every test and on the admin page, so a lost cent shows up the moment it happens.</p>
-          <div class="ui ui-panel mb-ledger" role="img" aria-label="The ledger rows of one order: money moved to held, two trades, and a refund back to available cash">
-            <div class="mb-ledger__head"><b>Buy 10 YES at 41¢</b><small>6 rows</small></div>
-            <div class="mb-ledger__row"><span>Held for an order</span><span>Available</span><span class="num">−$4.10</span></div>
-            <div class="mb-ledger__row"><span>Held for an order</span><span>Held</span><span class="num">+$4.10</span></div>
-            <div class="mb-ledger__row"><span>Trade, 6 at 39¢</span><span>Held</span><span class="num">−$2.34</span></div>
-            <div class="mb-ledger__row"><span>Trade, 4 at 40¢</span><span>Held</span><span class="num">−$1.60</span></div>
-            <div class="mb-ledger__row"><span>Price improvement</span><span>Held</span><span class="num">−$0.16</span></div>
-            <div class="mb-ledger__row"><span>Price improvement</span><span>Available</span><span class="num">+$0.16</span></div>
-          </div>
-        </div>
-        <div class="span-6 start-7">
-          <div class="ui ui-panel mb-recon" role="img" aria-label="The admin page's reconcile panel, with all six checks passing">
-            <div class="mb-recon__head"><b>Reconcile</b><small>Checked 14:02</small></div>
-            <div class="mb-check"><i>✓</i><span>Every balance equals the sum of its ledger rows</span><em>Passes</em></div>
-            <div class="mb-check"><i>✓</i><span>YES held equals NO held equals pairs issued</span><em>Passes</em></div>
-            <div class="mb-check"><i>✓</i><span>Cash plus open markets equals money added</span><em>Passes</em></div>
-            <div class="mb-check"><i>✓</i><span>Payouts equal $1.00 per winning pair</span><em>Passes</em></div>
-            <div class="mb-check"><i>✓</i><span>Money held equals open buy orders</span><em>Passes</em></div>
-            <div class="mb-check"><i>✓</i><span>Contracts held equal open sell orders</span><em>Passes</em></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="questions" aria-labelledby="questions-h">
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5">
-          <div class="section-head">
-            <h2 id="questions-h">Questions</h2>
-          </div>
-          <p>What people ask before their first trade.</p>
-          <div class="ui ui-panel mb-wallet" role="img" aria-label="A MayBee wallet: available cash, money held for open orders, and the last demo top-up">
-            <div class="mb-wallet__head"><b>Wallet</b><small>Demo money only</small></div>
-            <div class="mb-wallet__figs">
-              <div><span>Available</span><strong>$2,903.17</strong></div>
-              <div><span>Held for orders</span><strong>$8.10</strong></div>
-            </div>
-            <div class="mb-ledger__row"><span>Demo funds added</span><span>Available</span><span class="num">+$500.00</span></div>
-            <div class="mb-ledger__row"><span>Payout, World Cup</span><span>Available</span><span class="num">+$35.00</span></div>
-          </div>
-        </div>
-        <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>Is the money on MayBee real?</h3><p>No. Every balance is demo money you add from the wallet, and none of it can be withdrawn.</p></div>
-          <div class="faq__item"><h3>What does a market contract pay?</h3><p>$1.00 if its side wins and nothing if it loses, so a YES at 34¢ puts the chance at 34%.</p></div>
-          <div class="faq__item"><h3>Why did I pay less than my price?</h3><p>Trades run at the resting order&rsquo;s price. Bid 41¢ against a seller asking 39¢ and the 2¢ comes back at once.</p></div>
-          <div class="faq__item"><h3>Where do new market contracts come from?</h3><p>A YES buyer and a NO buyer whose prices add up to $1.00 or more create a new pair. You can also split $1.00 into one of each.</p></div>
-          <div class="faq__item"><h3>Who decides how a market ends?</h3><p>An admin resolves it YES or NO after the event. Open orders are cancelled first, then every winner is paid.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
@@ -432,18 +211,18 @@
         <h2 id="close-h">Start trading with demo money</h2>
         <p>Free. Add up to $10,000 of play money at a time.</p>
       </div>
-      <a class="btn btn--primary btn--xl btn--wide" href="/signup">Create an account<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      <a class="btn btn--primary btn--xl btn--wide" href="/signup" data-signed-in="/markets|Go to markets">Create an account<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
     </div>
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top">MayBee</a>
+          <a class="nav__logo" href="/">MayBee</a>
           <p class="footer__lede">A prediction market with a live order book, run on demo money.</p>
         </div>
         <div class="span-2 footer__col"><h3>Markets</h3><ul><li><a href="/markets">All markets</a></li><li><a href="/markets?sort=trending">Trending</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Trading</h3><ul><li><a href="#how">Steps</a></li><li><a href="#ledger">Ledger</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Account</h3><ul><li><a href="/login">Sign in</a></li><li><a href="/wallet">Wallet</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#questions">Questions</a></li><li><a href="/portfolio">Portfolio</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Trading</h3><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/ledger">Ledger</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Account</h3><ul><li><a href="/login" data-signed-in="hide">Sign in</a></li><li><a href="/wallet">Wallet</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="/faq">Questions</a></li><li><a href="/portfolio">Portfolio</a></li></ul></div>
       </div>
       <div class="footer__legal">
         <span>&copy; 2026 MayBee. Demo money only.</span>
@@ -453,11 +232,12 @@
 </footer>
 
 <nav class="actionbar" aria-label="Quick actions">
-  <a class="btn btn--primary" href="/signup">Create an account</a>
+  <a class="btn btn--primary" href="/signup" data-signed-in="/markets|Go to markets">Create an account</a>
 </nav>
 
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>
 <script type="module" src="assets/layout/layout.js"></script>
+<script src="site-session.js" defer></script>
 </body>
 </html>

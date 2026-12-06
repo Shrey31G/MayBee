@@ -24,7 +24,7 @@ The browser never sees the JWT. Sign-in and sign-up are Server Actions that call
 
 ## Where things are
 
-- `public/landing.html`: the landing page at `/`, built with its own design kit in `public/assets/`
+- `public/landing.html`, `how-it-works.html`, `ledger.html`, `faq.html`: the static pages at `/`, `/how-it-works`, `/ledger` and `/faq`, built with their own design kit in `public/assets/`. They share `landing.css`, and `site-session.js` swaps their sign-up buttons for "Go to markets" when you're signed in.
 - `src/app/(app)/`: markets, a market's page, portfolio, wallet and admin
 - `src/app/(auth)/`: sign in and sign up
 - `src/actions/`: Server Actions (auth, trading, wallet, admin)
